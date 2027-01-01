@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Phase 11 Pillar 3 — Identity Inspector.
 //
 // Makes character emergence visible. Shows the self-model, core traits
@@ -39,10 +40,11 @@ export function IdentityInspector({
   onEnableTrait,
   benchmarkResult,
 }: Props) {
+  const { t: tr } = useI18n();
   if (!identity) {
     return (
       <div className="p-6 text-xs text-neutral-500">
-        Load a character to see their crystallizing identity.
+        {tr("identity.loadACharacterToSeeTheir")}
       </div>
     );
   }
@@ -71,8 +73,9 @@ export function IdentityInspector({
 }
 
 function Header({ identity }: { identity: InspectorIdentity }) {
+  const { t: tr, locale } = useI18n();
   const crystSince = identity.crystallized_since
-    ? new Date(identity.crystallized_since).toLocaleDateString(undefined, {
+    ? new Date(identity.crystallized_since).toLocaleDateString(locale, {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -85,16 +88,13 @@ function Header({ identity }: { identity: InspectorIdentity }) {
           {identity.character_name}
         </h2>
         <span className="text-[10px] font-mono text-neutral-500">
-          {identity.core_traits.length} trait
-          {identity.core_traits.length === 1 ? "" : "s"}
+          {tr("identity.traitCount", { count: identity.core_traits.length })}
         </span>
       </div>
       <p className="text-[11px] text-neutral-500 mt-0.5">
         {crystSince
-          ? `Crystallizing since ${crystSince} · ${identity.sessions_observed} session${
-              identity.sessions_observed === 1 ? "" : "s"
-            } observed`
-          : "No identity has crystallized yet — keep playing through scenes."}
+          ? tr("identity.crystallizingSinceSessionObserved", { since: crystSince, count: identity.sessions_observed })
+          : tr("identity.noIdentityHasCrystallizedYetKeep")}
       </p>
     </header>
   );
@@ -113,18 +113,19 @@ function SelfModelSection({
   onRegenerate,
   isRegenerating,
 }: SelfModelSectionProps) {
+  const { t: tr, locale } = useI18n();
   const hasSelfModel = selfModel !== null;
   return (
     <section className="rounded-md border border-neutral-800 bg-neutral-900/40 p-3">
       <header className="flex items-center justify-between mb-2">
         <div>
           <h3 className="text-[12px] font-medium text-violet-300">
-            Self-model
+            {tr("identity.selfModel")}
           </h3>
           {hasSelfModel && selfModel && (
             <p className="text-[10px] text-neutral-500 mt-0.5">
-              Generated{" "}
-              {new Date(selfModel.header.generated_at).toLocaleString()} by{" "}
+              {tr("identity.generated")}{" "}
+              {new Date(selfModel.header.generated_at).toLocaleString(locale)} {tr("identity.by")}{" "}
               <code className="text-emerald-400">{selfModel.header.model_used}</code>
             </p>
           )}
@@ -135,7 +136,7 @@ function SelfModelSection({
           disabled={isRegenerating}
           className="rounded border border-violet-700/60 hover:border-violet-600 disabled:opacity-50 disabled:cursor-wait px-2 py-0.5 text-[10px] text-violet-300"
         >
-          {isRegenerating ? "generating…" : hasSelfModel ? "regen" : "generate"}
+          {isRegenerating ? tr("identity.generating") : hasSelfModel ? tr("identity.regen") : tr("identity.generate")}
         </button>
       </header>
       {hasSelfModel && selfModel ? (
@@ -144,9 +145,8 @@ function SelfModelSection({
         </div>
       ) : (
         <p className="text-[11px] text-neutral-500 italic">
-          {characterName} doesn't yet have a first-person self-model. One will
-          generate once a few core traits crystallize, or hit{" "}
-          <span className="text-violet-300">generate</span> to force it.
+          {characterName} {tr("identity.doesntYetHaveAFirstPerson")}{" "}
+          <span className="text-violet-300">{tr("identity.generate")}</span> {tr("identity.toForceIt")}
         </p>
       )}
     </section>
@@ -162,17 +162,16 @@ function CoreTraitsSection({
   onDisable: (id: string) => void;
   onEnable: (id: string) => void;
 }) {
+  const { t: tr } = useI18n();
   if (traits.length === 0) {
     return (
       <section className="rounded-md border border-neutral-800 bg-neutral-900/40 p-3">
         <h3 className="text-[12px] font-medium text-fuchsia-300 mb-1">
-          Core traits
+          {tr("identity.coreTraits")}
         </h3>
         <p className="text-[11px] text-neutral-500 italic">
-          No traits have crystallized yet. Skills promote past <em>active</em>{" "}
-          into core traits when they sustain over 8 outcomes across 4 sessions
-          for 7+ days at 60%+ success rate, and the LLM verifier confirms the
-          pattern is identity-level rather than situational.
+          {tr("identity.noTraitsHaveCrystallizedYetSkills")} <em>{tr("identity.active")}</em>{" "}
+          {tr("identity.intoCoreTraitsWhenTheySustain")}
         </p>
       </section>
     );
@@ -180,7 +179,7 @@ function CoreTraitsSection({
   return (
     <section className="rounded-md border border-neutral-800 bg-neutral-900/40 p-3">
       <h3 className="text-[12px] font-medium text-fuchsia-300 mb-2">
-        Core traits <span className="text-neutral-500">({traits.length})</span>
+        {tr("identity.coreTraits")} <span className="text-neutral-500">({traits.length})</span>
       </h3>
       <ul className="space-y-1.5">
         {traits.map((t) => (
@@ -205,6 +204,7 @@ function CoreTraitRow({
   onDisable: (id: string) => void;
   onEnable: (id: string) => void;
 }) {
+  const { t: tr, locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const stars = Math.max(1, Math.round(trait.rank * 5));
   return (
@@ -218,7 +218,7 @@ function CoreTraitRow({
       <div className="flex items-start gap-2">
         <span
           className="text-fuchsia-300 font-mono text-[10px] mt-0.5 tracking-tight"
-          title={`Rank ${trait.rank.toFixed(2)} of 1.0`}
+          title={tr("identity.rankOf10", { score: trait.rank.toFixed(2) })}
         >
           {"★".repeat(stars) + "☆".repeat(5 - stars)}
         </span>
@@ -229,25 +229,25 @@ function CoreTraitRow({
           >
             {trait.body || (
               <span className="italic text-neutral-500">
-                (skill body unavailable — substrate may not be loaded)
+                {tr("identity.skillBodyUnavailableSubstrateMayNot")}
               </span>
             )}
           </p>
           {expanded && (
             <div className="mt-2 space-y-1 text-[10px] text-neutral-400 leading-relaxed">
               <p>
-                <span className="text-violet-300">Why crystallized:</span>{" "}
+                <span className="text-violet-300">{tr("identity.whyCrystallized")}</span>{" "}
                 {trait.verifier_reasoning}
               </p>
               <p>
-                <span className="text-emerald-300">Evidence at promotion:</span>{" "}
-                net {trait.evidence.total_net_score} across{" "}
-                {trait.evidence.distinct_sessions} sessions,{" "}
-                {Math.round(trait.evidence.days_active)} days active,{" "}
-                {Math.round(trait.evidence.success_rate * 100)}% success rate.
+                <span className="text-emerald-300">{tr("identity.evidenceAtPromotion")}</span>{" "}
+                {tr("identity.net")} {trait.evidence.total_net_score} {tr("identity.across")}{" "}
+                {trait.evidence.distinct_sessions} {tr("identity.sessions")}{" "}
+                {Math.round(trait.evidence.days_active)} {tr("identity.daysActive")}{" "}
+                {Math.round(trait.evidence.success_rate * 100)}{tr("identity.successRate")}
               </p>
               <p className="text-neutral-500">
-                Crystallized {new Date(trait.crystallized_at).toLocaleString()}.
+                {tr("identity.crystallized")} {new Date(trait.crystallized_at).toLocaleString(locale)}.
               </p>
             </div>
           )}
@@ -257,10 +257,10 @@ function CoreTraitRow({
             <button
               type="button"
               onClick={() => onDisable(trait.skill_id)}
-              title="Stop injecting this trait into the character_identity block"
+              title={tr("identity.stopInjectingThisTraitIntoThe")}
               className="rounded border border-neutral-700 hover:border-neutral-500 px-1.5 py-0.5 text-[10px] text-neutral-300"
             >
-              disable
+              {tr("identity.disable")}
             </button>
           ) : (
             <button
@@ -268,7 +268,7 @@ function CoreTraitRow({
               onClick={() => onEnable(trait.skill_id)}
               className="rounded border border-emerald-700/60 hover:border-emerald-600 px-1.5 py-0.5 text-[10px] text-emerald-300"
             >
-              enable
+              {tr("identity.enable")}
             </button>
           )}
         </div>
@@ -278,15 +278,16 @@ function CoreTraitRow({
 }
 
 function CrystallizationTimelineSection({ traits }: { traits: InspectorCoreTrait[] }) {
+  const { t: tr, locale } = useI18n();
   if (traits.length === 0) return null;
   return (
     <section className="rounded-md border border-neutral-800 bg-neutral-900/40 p-3">
       <h3 className="text-[12px] font-medium text-emerald-300 mb-2">
-        Crystallization timeline
+        {tr("identity.crystallizationTimeline")}
       </h3>
       <ol className="space-y-1 text-[11px]">
         {traits.map((t, idx) => {
-          const when = new Date(t.crystallized_at).toLocaleDateString(undefined, {
+          const when = new Date(t.crystallized_at).toLocaleDateString(locale, {
             month: "short",
             day: "numeric",
           });
@@ -300,7 +301,7 @@ function CrystallizationTimelineSection({ traits }: { traits: InspectorCoreTrait
               </span>
               <span className="text-neutral-300 truncate">
                 {t.body || (
-                  <em className="text-neutral-600">(body unavailable)</em>
+                  <em className="text-neutral-600">{tr("identity.bodyUnavailable")}</em>
                 )}
               </span>
             </li>

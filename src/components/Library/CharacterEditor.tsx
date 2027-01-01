@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // In-app character editor. Lets users tweak personality / scenario /
 // description / first_mes / alternate_greetings / tags on imported cards
 // without leaving Chronicler. On save:
@@ -38,6 +39,7 @@ export function CharacterEditor({
   worlds,
   mcpRegistry,
 }: Props) {
+  const { t: tr } = useI18n();
   const [draft, setDraft] = useState<Character>({ ...character });
 
   function update<K extends keyof Character>(key: K, value: Character[K]) {
@@ -92,7 +94,7 @@ export function CharacterEditor({
             )}
             <div>
               <h2 className="text-base font-semibold text-neutral-100">
-                Edit character
+                {tr("editor.editCharacter")}
               </h2>
               <p className="text-[11px] text-neutral-500 font-mono mt-0.5">
                 id={draft.id}
@@ -103,12 +105,12 @@ export function CharacterEditor({
             onClick={onClose}
             className="text-neutral-400 hover:text-neutral-100 text-sm"
           >
-            close
+            {tr("common.close")}
           </button>
         </header>
 
         <section className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          <Field label="name">
+          <Field label={tr("editor.name")}>
             <input
               value={draft.name}
               onChange={(e) => update("name", e.currentTarget.value)}
@@ -117,8 +119,8 @@ export function CharacterEditor({
           </Field>
 
           <Field
-            label="description"
-            hint="What is this character, in a sentence or two?"
+            label={tr("editor.description")}
+            hint={tr("editor.whatIsThisCharacterInA")}
           >
             <textarea
               value={draft.description ?? ""}
@@ -129,8 +131,8 @@ export function CharacterEditor({
           </Field>
 
           <Field
-            label="personality"
-            hint="Voice, demeanor, behavioral patterns. Used in the system prompt every turn."
+            label={tr("editor.personality")}
+            hint={tr("editor.voiceDemeanorBehavioralPatternsUsedIn")}
           >
             <textarea
               value={draft.personality ?? ""}
@@ -141,8 +143,8 @@ export function CharacterEditor({
           </Field>
 
           <Field
-            label="scenario"
-            hint="Where + when. The opening situation."
+            label={tr("editor.scenario")}
+            hint={tr("editor.whereWhenTheOpeningSituation")}
           >
             <textarea
               value={draft.scenario ?? ""}
@@ -153,8 +155,8 @@ export function CharacterEditor({
           </Field>
 
           <Field
-            label="greetings"
-            hint="One greeting per block, separated by --- on its own line. First is the default; the rest are alternates."
+            label={tr("editor.greetings")}
+            hint={tr("editor.oneGreetingPerBlockSeparatedBy")}
           >
             <textarea
               value={greetingsText}
@@ -171,14 +173,13 @@ export function CharacterEditor({
               className="w-full bg-neutral-950 border border-neutral-800 rounded px-2.5 py-1.5 text-sm text-neutral-100 resize-y focus:outline-none focus:border-neutral-600 font-mono text-[12px]"
             />
             <p className="text-[10px] text-neutral-600 mt-1 font-mono">
-              {(draft.greetings ?? []).length} greeting
-              {(draft.greetings ?? []).length === 1 ? "" : "s"}
+              {tr("editor.greetingCount", { count: draft.greetings?.length ?? 0 })}
             </p>
           </Field>
 
           <Field
-            label="example dialogues"
-            hint="Sample exchanges that anchor the character's voice. Optional."
+            label={tr("editor.exampleDialogues")}
+            hint={tr("editor.sampleExchangesThatAnchorTheCharacters")}
           >
             <textarea
               value={draft.mes_example ?? ""}
@@ -188,7 +189,7 @@ export function CharacterEditor({
             />
           </Field>
 
-          <Field label="tags">
+          <Field label={tr("editor.tags")}>
             <input
               value={(draft.tags ?? []).join(", ")}
               onChange={(e) =>
@@ -200,15 +201,15 @@ export function CharacterEditor({
                     .filter((s) => s.length > 0)
                 )
               }
-              placeholder="comma, separated, tags"
+              placeholder={tr("editor.commaSeparatedTags")}
               className="w-full bg-neutral-950 border border-neutral-800 rounded px-2.5 py-1.5 text-sm text-neutral-100 focus:outline-none focus:border-neutral-600"
             />
           </Field>
 
           {worlds && worlds.length > 0 && (
             <Field
-              label="worlds"
-              hint="Shared lorebooks this character belongs to. Entries are unioned with the character's private lorebook at scan time."
+              label={tr("editor.worlds")}
+              hint={tr("editor.sharedLorebooksThisCharacterBelongsTo")}
             >
               <div className="flex flex-wrap gap-1.5">
                 {worlds.map((w) => {
@@ -255,14 +256,13 @@ export function CharacterEditor({
             <button
               onClick={onOpenLorebook}
               className="text-xs rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 px-2.5 py-1"
-              title="Edit this character's lorebook entries"
+              title={tr("editor.editThisCharactersLorebookEntries")}
             >
-              edit lorebook →
+              {tr("editor.editLorebook")}
             </button>
           ) : (
             <p className="text-[11px] text-neutral-500">
-              Edits write canon memories with <code>source=user_edit</code>;
-              originals stay intact.
+              {tr("editor.editsWriteCanonMemoriesWith")} <code>source=user_edit</code>{tr("editor.originalsStayIntact")}
             </p>
           )}
           <div className="flex gap-2">
@@ -270,13 +270,13 @@ export function CharacterEditor({
               onClick={onClose}
               className="px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800 rounded"
             >
-              cancel
+              {tr("common.cancel")}
             </button>
             <button
               onClick={commit}
               className="px-3 py-1.5 text-sm bg-emerald-600 hover:bg-emerald-500 text-white rounded"
             >
-              save
+              {tr("common.save")}
             </button>
           </div>
         </footer>

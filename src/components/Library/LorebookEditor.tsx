@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // In-app lorebook editor — view + add + edit + delete entries for a
 // character's lorebook (namespace = lorebook:<character_id>). Supports the
 // full v2/v3 character_book trigger semantics: keys / secondary_keys /
@@ -40,6 +41,7 @@ export function LorebookEditor({
   client,
   onClose,
 }: Props) {
+  const { t: tr } = useI18n();
   const [rows, setRows] = useState<EntryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -183,14 +185,13 @@ export function LorebookEditor({
         <header className="px-5 py-3 border-b border-neutral-800 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold text-neutral-100">
-              {characterName} — Lorebook
+              {characterName} {tr("lorebookEditor.lorebook")}
             </h2>
             <p className="text-[11px] text-neutral-500 mt-0.5 font-mono">
-              namespace=lorebook:{characterId} · {visibleRows.length} entr
-              {visibleRows.length === 1 ? "y" : "ies"}
+              namespace=lorebook:{characterId} · {tr("lorebookEditor.entries", { count: visibleRows.length })}
               {dirtyCount > 0 && (
                 <span className="ml-2 text-amber-400">
-                  ({dirtyCount} unsaved)
+                  ({dirtyCount} {tr("lorebookEditor.unsaved")}
                 </span>
               )}
             </p>
@@ -199,28 +200,28 @@ export function LorebookEditor({
             onClick={onClose}
             className="text-neutral-400 hover:text-neutral-100 text-sm"
           >
-            close
+            {tr("common.close")}
           </button>
         </header>
 
         <section className="flex-1 overflow-y-auto px-4 py-3">
           {loading ? (
             <p className="text-xs text-neutral-500 italic px-2 py-8 text-center">
-              loading entries…
+              {tr("lorebookEditor.loadingEntries")}
             </p>
           ) : visibleRows.length === 0 ? (
             <div className="px-2 py-12 text-center">
               <p className="text-sm text-neutral-400">
-                No lorebook entries yet for {characterName}.
+                {tr("lorebookEditor.noLorebookEntriesYetFor")} {characterName}.
               </p>
               <p className="text-[11px] text-neutral-600 mt-2">
-                Add facts, world rules, or backstory the character should reference when triggers match.
+                {tr("lorebookEditor.addFactsWorldRulesOrBackstory")}
               </p>
               <button
                 onClick={addEntry}
                 className="mt-4 rounded bg-emerald-700/80 hover:bg-emerald-600 text-white text-xs px-3 py-1.5 font-medium"
               >
-                + new entry
+                {tr("lorebookEditor.newEntry")}
               </button>
             </div>
           ) : (
@@ -248,21 +249,21 @@ export function LorebookEditor({
             onClick={addEntry}
             className="text-xs rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 px-2.5 py-1"
           >
-            + new entry
+            {tr("lorebookEditor.newEntry")}
           </button>
           <div className="flex gap-2">
             <button
               onClick={onClose}
               className="px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800 rounded"
             >
-              {dirtyCount > 0 ? "discard" : "close"}
+              {dirtyCount > 0 ? tr("lorebookEditor.discard") : tr("common.close")}
             </button>
             <button
               onClick={commit}
               disabled={saving || dirtyCount === 0}
               className="px-3 py-1.5 text-sm bg-emerald-600 hover:bg-emerald-500 disabled:bg-neutral-700 disabled:text-neutral-500 text-white rounded"
             >
-              {saving ? "saving…" : `save ${dirtyCount || ""}`.trim()}
+              {saving ? tr("header.saving") : tr("lorebookEditor.saveChanges", { count: dirtyCount || "" }).trim()}
             </button>
           </div>
         </footer>
@@ -282,6 +283,7 @@ function Row({
   onPatchMeta: (patch: Partial<LorebookEntryMeta>) => void;
   onDelete: () => void;
 }) {
+  const { t: tr } = useI18n();
   const [expanded, setExpanded] = useState(!row.rid); // new entries open by default
   return (
     <li
@@ -295,7 +297,7 @@ function Row({
         <button
           onClick={() => setExpanded((v) => !v)}
           className="text-neutral-500 hover:text-neutral-200 text-xs font-mono"
-          title={expanded ? "collapse" : "expand"}
+          title={expanded ? tr("lorebookEditor.collapse") : tr("lorebookEditor.expand")}
         >
           {expanded ? "▾" : "▸"}
         </button>
@@ -304,24 +306,24 @@ function Row({
             <input
               value={row.meta.name ?? ""}
               onChange={(e) => onPatchMeta({ name: e.currentTarget.value })}
-              placeholder="(unnamed entry)"
+              placeholder={tr("lorebookEditor.unnamedEntry")}
               className="text-sm font-medium text-neutral-100 bg-transparent border-b border-transparent hover:border-neutral-700 focus:border-neutral-500 focus:outline-none px-0"
             />
             <span className="text-[10px] text-neutral-600 font-mono">
-              {row.meta.position} · order {row.meta.insertion_order}
-              {row.meta.constant && " · const"}
-              {row.meta.selective && " · selective"}
-              {!row.meta.enabled && " · disabled"}
+              {row.meta.position} {tr("lorebookEditor.order")} {row.meta.insertion_order}
+              {row.meta.constant && tr("lorebookEditor.const")}
+              {row.meta.selective && tr("lorebookEditor.selective")}
+              {!row.meta.enabled && tr("lorebookEditor.disabled")}
             </span>
           </div>
           <p className="text-[11px] text-neutral-500 truncate mt-0.5">
-            keys: {row.meta.keys.join(", ") || "(none — won't fire unless constant)"}
+            {tr("lorebookEditor.keys")} {row.meta.keys.join(", ") || tr("lorebookEditor.noneWontFireUnlessConstant")}
           </p>
         </div>
         <button
           onClick={onDelete}
           className="text-[10px] text-neutral-500 hover:text-red-400 px-1"
-          title="delete entry"
+          title={tr("lorebookEditor.deleteEntry")}
         >
           ✕
         </button>
@@ -332,12 +334,12 @@ function Row({
           <textarea
             value={row.text}
             onChange={(e) => onPatch({ text: e.currentTarget.value })}
-            placeholder="entry content — what gets injected when triggered"
+            placeholder={tr("lorebookEditor.entryContentWhatGetsInjectedWhen")}
             rows={3}
             className="w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-sm text-neutral-100 resize-y focus:outline-none focus:border-neutral-600"
           />
           <div className="grid grid-cols-2 gap-2">
-            <Mini label="keys (comma-separated)">
+            <Mini label={tr("lorebookEditor.keysCommaSeparated")}>
               <input
                 value={row.meta.keys.join(", ")}
                 onChange={(e) =>
@@ -351,7 +353,7 @@ function Row({
                 className="w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-xs text-neutral-100 focus:outline-none focus:border-neutral-600"
               />
             </Mini>
-            <Mini label="secondary keys (comma-separated)">
+            <Mini label={tr("lorebookEditor.secondaryKeysCommaSeparated")}>
               <input
                 value={(row.meta.secondary_keys ?? []).join(", ")}
                 onChange={(e) =>
@@ -365,7 +367,7 @@ function Row({
                 className="w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-xs text-neutral-100 focus:outline-none focus:border-neutral-600"
               />
             </Mini>
-            <Mini label="position">
+            <Mini label={tr("lorebookEditor.position")}>
               <select
                 value={row.meta.position}
                 onChange={(e) =>
@@ -377,11 +379,11 @@ function Row({
                 }
                 className="w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-xs text-neutral-100 focus:outline-none focus:border-neutral-600"
               >
-                <option value="before_char">before character prompt</option>
-                <option value="after_char">after character prompt</option>
+                <option value="before_char">{tr("lorebookEditor.beforeCharacterPrompt")}</option>
+                <option value="after_char">{tr("lorebookEditor.afterCharacterPrompt")}</option>
               </select>
             </Mini>
-            <Mini label="insertion order (lower = earlier)">
+            <Mini label={tr("lorebookEditor.insertionOrderLowerEarlier")}>
               <input
                 type="number"
                 value={row.meta.insertion_order}
@@ -396,22 +398,22 @@ function Row({
           </div>
           <div className="flex flex-wrap gap-3 text-[11px] text-neutral-300">
             <Toggle
-              label="enabled"
+              label={tr("lorebookEditor.enabled")}
               value={row.meta.enabled ?? true}
               onChange={(v) => onPatchMeta({ enabled: v })}
             />
             <Toggle
-              label="constant (always inject)"
+              label={tr("lorebookEditor.constantAlwaysInject")}
               value={row.meta.constant ?? false}
               onChange={(v) => onPatchMeta({ constant: v })}
             />
             <Toggle
-              label="selective (require secondary key)"
+              label={tr("lorebookEditor.selectiveRequireSecondaryKey")}
               value={row.meta.selective ?? false}
               onChange={(v) => onPatchMeta({ selective: v })}
             />
             <Toggle
-              label="case-sensitive"
+              label={tr("lorebookEditor.caseSensitive")}
               value={row.meta.case_sensitive ?? false}
               onChange={(v) => onPatchMeta({ case_sensitive: v })}
             />

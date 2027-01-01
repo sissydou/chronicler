@@ -1,20 +1,24 @@
+import { useI18n, type MessageKey } from "../../lib/i18n";
+
 interface Props {
   onClose: () => void;
 }
 
-const SHORTCUTS: Array<[string, string]> = [
-  ["⌘K / Ctrl+K", "Focus the chat input"],
-  ["⌘F / Ctrl+F", "Search the current session (and optionally all sessions)"],
-  ["⌘G / Ctrl+G", "Regenerate the last reply (new swipe)"],
-  ["⌘Enter in edit", "Save an inline message edit"],
-  ["Esc", "Close any open modal or panel"],
-  ["Enter", "Send message (Shift+Enter for newline)"],
-  ["Hover a message", "Reveal edit / delete / regenerate / continue / fork toolbar"],
-  ["‹ ›", "On last reply: previous / next swipe (or generate new)"],
-  ["?", "Show this help"],
+const SHORTCUTS: Array<[string, MessageKey]> = [
+  ["⌘K / Ctrl+K", "help.focusChat"],
+  ["⌘F / Ctrl+F", "help.search"],
+  ["⌘G / Ctrl+G", "help.regenerate"],
+  ["help.editShortcut", "help.saveEdit"],
+  ["Esc", "help.closeModal"],
+  ["Enter", "help.send"],
+  ["help.hover", "help.messageToolbar"],
+  ["‹ ›", "help.swipe"],
+  ["?", "help.show"],
 ];
 
 export function HelpOverlay({ onClose }: Props) {
+  const { t } = useI18n();
+
   return (
     <div
       className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
@@ -26,13 +30,13 @@ export function HelpOverlay({ onClose }: Props) {
       >
         <header className="px-5 py-3 border-b border-neutral-800 flex items-center justify-between">
           <h2 className="text-base font-semibold text-neutral-100">
-            Keyboard shortcuts
+            {t("help.title")}
           </h2>
           <button
             onClick={onClose}
             className="text-neutral-400 hover:text-neutral-100 text-sm"
           >
-            close
+            {t("common.close")}
           </button>
         </header>
         <div className="p-5">
@@ -44,16 +48,15 @@ export function HelpOverlay({ onClose }: Props) {
               >
                 <dt>
                   <kbd className="font-mono text-[11px] bg-neutral-800 border border-neutral-700 text-neutral-200 px-1.5 py-0.5 rounded">
-                    {keys}
+                    {keys === "help.editShortcut" || keys === "help.hover" ? t(keys) : keys}
                   </kbd>
                 </dt>
-                <dd className="text-neutral-400 text-right">{desc}</dd>
+                <dd className="text-neutral-400 text-right">{t(desc)}</dd>
               </div>
             ))}
           </dl>
           <p className="text-[11px] text-neutral-500 mt-6 pt-3 border-t border-neutral-800">
-            Shortcuts don't trigger while you're typing in an input (except
-            Esc).
+            {t("help.inputHint")}
           </p>
         </div>
       </div>

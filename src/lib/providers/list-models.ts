@@ -12,6 +12,7 @@
 import { extractErrorDetail, friendlyProviderError } from "./errors";
 import { proxyFetch } from "./index";
 import { chatModels, ollamaRoot } from "./ollama-models";
+import { isGoChatModel, isOpenCodeGo, OPENCODE_GO_MODELS } from "./opencode-go";
 
 export type ListKind = "ollama" | "openai-compat" | "anthropic" | "gemini";
 
@@ -38,7 +39,7 @@ function gb(n: unknown): string | undefined {
 }
 
 /** Parse a models response for a backend. Pure, so it can be tested without a server. */
-export function parseModelList(kind: ListKind, data: unknown): ModelEntry[] {
+export function parseModelList(kind: ListKind, data: unknown, baseUrl?: string): ModelEntry[] {
   const d = (data ?? {}) as Record<string, unknown>;
   const arr = (v: unknown): Array<Record<string, unknown>> => (Array.isArray(v) ? (v as Array<Record<string, unknown>>) : []);
   let out: ModelEntry[] = [];
@@ -55,7 +56,9 @@ export function parseModelList(kind: ListKind, data: unknown): ModelEntry[] {
       .filter((m) => !Array.isArray(m.supportedGenerationMethods) || (m.supportedGenerationMethods as unknown[]).includes("generateContent"))
       .map((m) => ({ id: String(m.name ?? "").replace(/^models\//, "") }));
   } else {
-    out = arr(d.data).map((m) => ({ id: String(m.id ?? "") }));
+    const models = arr(d.data);
+    const chat = kind === "openai-compat" && isOpenCodeGo(baseUrl) ? models.filter(isGoChatModel) : models;
+    out = chat.map((m) => ({ id: String(m.id ?? "") }));
   }
   const seen = new Set<string>();
   return out.filter((m) => m.id && !seen.has(m.id) && !!seen.add(m.id)).sort((a, b) => a.id.localeCompare(b.id));
@@ -74,6 +77,8 @@ export function modelListRequest(kind: ListKind, baseUrl: string, apiKey: string
     return { url: `${root}/models?key=${encodeURIComponent(apiKey)}&pageSize=200`, headers: {} };
   }
   if (!/^https?:\/\//i.test(base)) return null;
+  // Go's catalog is public; don't send the user's credentials just to browse.
+  if (isOpenCodeGo(base)) return { url: OPENCODE_GO_MODELS, headers: {} };
   return { url: `${base}/models`, headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {} };
 }
 
@@ -86,7 +91,7 @@ export async function listModels(kind: ListKind, baseUrl: string, apiKey: string
     const res = await proxyFetch({ target_url: req.url, method: "GET", headers: req.headers, signal });
     const text = await res.text();
     if (!res.ok) return { ok: false, reason: friendlyProviderError({ label, status: res.status, detail: extractErrorDetail(text), baseUrl: baseUrl.trim() }) };
-    const models = parseModelList(kind, JSON.parse(text));
+    const models = parseModelList(kind, JSON.parse(text), baseUrl);
     return { ok: true, models };
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") return { ok: false, reason: "cancelled" };

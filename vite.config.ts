@@ -16,6 +16,36 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   plugins: [react(), tailwindcss()],
   clearScreen: false,
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("react-dom") || id.includes("/react/")) {
+            return "vendor-react";
+          }
+          if (
+            id.includes("react-markdown") ||
+            id.includes("remark-") ||
+            id.includes("rehype-") ||
+            id.includes("micromark") ||
+            id.includes("mdast") ||
+            id.includes("hast") ||
+            id.includes("unified")
+          ) {
+            return "vendor-markdown";
+          }
+          if (
+            id.includes("@modelcontextprotocol") ||
+            id.includes("/ajv/") ||
+            id.includes("/zod/")
+          ) {
+            return "vendor-mcp";
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: false,

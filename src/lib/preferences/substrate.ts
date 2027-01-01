@@ -10,7 +10,7 @@
 // typed surface for the rest of the app. State changes use
 // memory.update_metadata so we never lose history.
 
-import type { YantrikClient } from "../yantrikdb/client";
+import type { MemoryStore } from "../memory/service";
 import type {
   InspectorPreference,
   InterpretationLevel,
@@ -117,7 +117,7 @@ function decodePreferenceText(
 }
 
 export async function writePreference(
-  client: YantrikClient,
+  client: MemoryStore,
   pref: Omit<Preference, "id"> & { id?: string }
 ): Promise<string> {
   const id =
@@ -150,7 +150,7 @@ export async function writePreference(
  *  the marker are legacy entries from before the encoding-in-text fix
  *  and are silently skipped (they can't be parsed reliably). */
 export async function listPreferences(
-  client: YantrikClient,
+  client: MemoryStore,
   character_id: string
 ): Promise<InspectorPreference[]> {
   const rows = await client.listMemoriesInNamespace(NS(character_id), 300);
@@ -169,7 +169,7 @@ export async function listPreferences(
  *  just change their state. Dismissed prefs still influence the
  *  verifier's dedup so we don't re-suggest the same one. */
 export async function updatePreferenceState(
-  client: YantrikClient,
+  client: MemoryStore,
   rid: string,
   state: PreferenceState,
   opts: { confirmed?: boolean; contradicted?: boolean; characterId?: string } = {}
@@ -214,7 +214,7 @@ export async function updatePreferenceState(
  *  avoid re-writing the same preference on every formation run; instead
  *  it should APPEND evidence to the existing one. */
 export async function findPreferenceByStatement(
-  client: YantrikClient,
+  client: MemoryStore,
   character_id: string,
   statement: string
 ): Promise<InspectorPreference | null> {

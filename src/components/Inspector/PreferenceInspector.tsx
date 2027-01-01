@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Preferences tab — character-level memory of habits, tastes, dynamics,
 // and limits. Three rounds of brainstorm converged on:
 //
@@ -63,6 +64,7 @@ export function PreferenceInspector({
   isFormationRunning,
   formationStatus,
 }: Props) {
+  const { t: tr } = useI18n();
   // Group preferences by sensitivity, respecting state filters.
   const groups = useMemo(() => {
     const visible = preferences.filter(
@@ -86,26 +88,26 @@ export function PreferenceInspector({
       <header className="px-4 py-3 border-b border-neutral-800">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-neutral-100">
-            Preferences
+            {tr("preference.preferences")}
           </h2>
           {pendingCandidates > 0 && (
             <span
               className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-700/60 text-amber-50"
-              title={`${pendingCandidates} discoveries waiting for your read`}
+              title={tr("preference.discoveriesWaitingForYourRead", { count: pendingCandidates })}
             >
-              {pendingCandidates} to review
+              {pendingCandidates} {tr("preference.toReview")}
             </span>
           )}
         </div>
         <p className="text-xs text-neutral-500 mt-0.5">
-          Habits, tastes, dynamics, and limits {characterName ? `for ${characterName}` : ""} — discovered across sessions, you decide what sticks.
+          {tr("preference.habitsTastesDynamicsAndLimits")} {characterName ? tr("preference.for", { name: characterName }) : ""} {tr("preference.discoveredAcrossSessionsYouDecideWhat")}
         </p>
         {onRunFormation && (
           <button
             onClick={onRunFormation}
             disabled={isFormationRunning}
             className="mt-2 text-[11px] px-2 py-0.5 rounded border border-emerald-700/60 hover:border-emerald-600 text-emerald-300 hover:text-emerald-200 disabled:opacity-50 disabled:cursor-wait inline-flex items-center gap-1.5"
-            title="Re-scan recent memories for new preferences now"
+            title={tr("preference.reScanRecentMemoriesForNew")}
           >
             {isFormationRunning && (
               <span
@@ -113,7 +115,7 @@ export function PreferenceInspector({
                 aria-hidden
               />
             )}
-            {isFormationRunning ? "noticing…" : "look for patterns now"}
+            {isFormationRunning ? tr("preference.noticing") : tr("preference.lookForPatternsNow")}
           </button>
         )}
         {formationStatus && !isFormationRunning && (
@@ -126,21 +128,17 @@ export function PreferenceInspector({
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
         {totalActionable === 0 && (
           <div className="text-xs text-neutral-600 italic px-2 py-8 text-center leading-relaxed space-y-2">
-            <p>No discovered patterns yet.</p>
+            <p>{tr("preference.noDiscoveredPatternsYet")}</p>
             <p className="text-neutral-700">
-              As you play with {characterName ?? "this character"} across
-              scenes, Chronicler will quietly notice what they tend to like,
-              avoid, or push back on. Limits and boundaries show up here first
-              when detected. Nothing reaches the prompt unless you say
-              "yes, that's her."
+              {tr("preference.asYouPlayWith")} {characterName ?? tr("preference.thisCharacter")} {tr("preference.acrossScenesChroniclerWillQuietlyNotice")}
             </p>
           </div>
         )}
 
         {groups.limits.length > 0 && (
           <Section
-            title="Limits & boundaries"
-            subtitle="surfaced first — confirm to keep these out of bounds"
+            title={tr("preference.limitsBoundaries")}
+            subtitle={tr("preference.surfacedFirstConfirmToKeepThese")}
           >
             {groups.limits.map((p) => (
               <PreferenceCard
@@ -158,8 +156,8 @@ export function PreferenceInspector({
 
         {groups.private.length > 0 && (
           <Section
-            title="Private preferences"
-            subtitle="discovered in intimate scenes — your call before it sticks"
+            title={tr("preference.privatePreferences")}
+            subtitle={tr("preference.discoveredInIntimateScenesYourCall")}
           >
             {groups.private.map((p) => (
               <PreferenceCard
@@ -177,8 +175,8 @@ export function PreferenceInspector({
 
         {groups.ordinary.length > 0 && (
           <Section
-            title="Preferences"
-            subtitle="everyday habits and tastes — usually safe to keep"
+            title={tr("preference.preferences")}
+            subtitle={tr("preference.everydayHabitsAndTastesUsuallySafe")}
           >
             {groups.ordinary.map((p) => (
               <PreferenceCard
@@ -195,43 +193,41 @@ export function PreferenceInspector({
         )}
 
         <Section
-          title="Identity notes"
-          subtitle="what you'd write on the inside cover — manual only, never auto-detected"
+          title={tr("preference.identityNotes")}
+          subtitle={tr("preference.whatYoudWriteOnTheInside")}
         >
           <textarea
             value={identityNotes}
             onChange={(e) => onIdentityNotesChange(e.currentTarget.value)}
             rows={3}
-            placeholder={`e.g. ${characterName ?? "Adira"} is verbally dominant in bed, switches outside of it. Hates being called pet names other than her own.`}
+            placeholder={tr("preference.identityExample", { name: characterName ?? "Adira" })}
             className="w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 text-[12px] text-neutral-200 resize-y focus:outline-none focus:border-neutral-600"
           />
           <p className="text-[10px] text-neutral-600 mt-1 leading-snug">
-            Injected into the system prompt as &lt;identity_notes&gt;. Nothing
-            here gets auto-detected — role/dynamic labels are too high-stakes
-            to extract from scenes; type them yourself when you're ready.
+            {tr("preference.injectedIntoTheSystemPromptAs")}
           </p>
         </Section>
 
-        <Section title="Settings" subtitle="per-character preference behavior">
+        <Section title={tr("settings.title")} subtitle={tr("preference.perCharacterPreferenceBehavior")}>
           <SettingToggle
-            label="Auto-keep ordinary preferences"
-            description="Everyday habits surface in the prompt as soon as they're observed across 2+ scenes."
+            label={tr("preference.autoKeepOrdinaryPreferences")}
+            description={tr("preference.everydayHabitsSurfaceInThePrompt")}
             checked={settings.auto_keep_ordinary}
             onChange={(v) =>
               onSettingsChange({ ...settings, auto_keep_ordinary: v })
             }
           />
           <SettingToggle
-            label="Trust Chronicler on private preferences"
-            description="Skip the one-click review for intimate discoveries. Off by default — opt in only if you're comfortable."
+            label={tr("preference.trustChroniclerOnPrivatePreferences")}
+            description={tr("preference.skipTheOneClickReviewFor")}
             checked={settings.trust_private}
             onChange={(v) =>
               onSettingsChange({ ...settings, trust_private: v })
             }
           />
           <SettingToggle
-            label="Auto-keep limits"
-            description="Always off. Limits are safety-critical in both directions — false positives refuse scenes you want; false negatives allow scenes you don't. One click stays as the floor."
+            label={tr("preference.autoKeepLimits")}
+            description={tr("preference.alwaysOffLimitsAreSafetyCritical")}
             checked={false}
             disabled
             onChange={() => undefined}
@@ -281,6 +277,7 @@ function PreferenceCard({
   onDismiss: (p: InspectorPreference) => void;
   onEdit: (p: InspectorPreference, newStatement: string) => void;
 }) {
+  const { t: tr } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(pref.statement);
   const evidenceCount = pref.evidence.length;
@@ -291,20 +288,20 @@ function PreferenceCard({
         <span
           className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${sensitivityChip[pref.sensitivity]}`}
         >
-          {pref.sensitivity}
+          {tr(`badge.${pref.sensitivity}`)}
         </span>
         <span
           className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${stateChip[pref.state]}`}
         >
-          {pref.state}
+          {tr(`badge.${pref.state}`)}
         </span>
         {pref.polarity === "negative" && (
           <span className="text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono bg-neutral-800 text-neutral-400">
-            negative
+            {tr("preference.negative")}
           </span>
         )}
         <span className="text-[10px] text-neutral-500 font-mono ml-auto">
-          {evidenceCount} {evidenceCount === 1 ? "moment" : "moments"} · {(pref.confidence * 100).toFixed(0)}%
+          {evidenceCount} {evidenceCount === 1 ? tr("preference.moment") : tr("preference.moments")} · {(pref.confidence * 100).toFixed(0)}%
         </span>
       </div>
 
@@ -324,7 +321,7 @@ function PreferenceCard({
               }}
               className="text-[11px] text-neutral-500 hover:text-neutral-300"
             >
-              cancel
+              {tr("common.cancel")}
             </button>
             <button
               onClick={() => {
@@ -333,7 +330,7 @@ function PreferenceCard({
               }}
               className="text-[11px] px-2 py-0.5 rounded bg-emerald-700/70 hover:bg-emerald-700 text-emerald-50"
             >
-              save
+              {tr("common.save")}
             </button>
           </div>
         </div>
@@ -341,7 +338,7 @@ function PreferenceCard({
         <p className="text-sm mt-2 text-neutral-200 leading-snug">
           {pref.state === "candidate" && (
             <span className="text-neutral-500 text-[11px] italic mr-1.5">
-              Chronicler noticed:
+              {tr("preference.chroniclerNoticed")}
             </span>
           )}
           {pref.statement}
@@ -351,7 +348,7 @@ function PreferenceCard({
       {pref.evidence.length > 0 && !editing && (
         <details className="mt-1.5">
           <summary className="text-[10px] text-neutral-600 hover:text-neutral-400 cursor-pointer font-mono">
-            evidence · {evidenceCount}
+            {tr("preference.evidence")} {evidenceCount}
           </summary>
           <ul className="mt-1 space-y-0.5">
             {pref.evidence.slice(0, 5).map((e, i) => (
@@ -366,7 +363,7 @@ function PreferenceCard({
             ))}
             {pref.evidence.length > 5 && (
               <li className="text-[10px] text-neutral-700">
-                + {pref.evidence.length - 5} more
+                + {pref.evidence.length - 5} {tr("preference.more")}
               </li>
             )}
           </ul>
@@ -379,7 +376,7 @@ function PreferenceCard({
             <button
               onClick={() => onKeep(pref)}
               className="text-[11px] px-2 py-0.5 rounded bg-emerald-700/60 hover:bg-emerald-700 text-emerald-50"
-              title="Confirm this and add it to the prompt going forward"
+              title={tr("preference.confirmThisAndAddItTo")}
             >
               {primaryLabel}
             </button>
@@ -388,14 +385,14 @@ function PreferenceCard({
             onClick={() => setEditing(true)}
             className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
           >
-            Close, but edit
+            {tr("preference.closeButEdit")}
           </button>
           <button
             onClick={() => onDismiss(pref)}
             className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-red-900 text-neutral-400 hover:text-red-200 ml-auto"
-            title="Not right — dismiss and don't re-suggest"
+            title={tr("preference.notRightDismissAndDontRe")}
           >
-            Not right
+            {tr("preference.notRight")}
           </button>
         </div>
       )}

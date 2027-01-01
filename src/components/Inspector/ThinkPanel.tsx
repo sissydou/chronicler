@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // The think panel — surfaces YantrikDB's think-loop output: urges/triggers,
 // conflicts, and consolidation signals. These drive proactive communication
 // and give the user a live view of what the character is "thinking about
@@ -48,6 +49,7 @@ export function ThinkPanel({
   onRunThink,
   isThinking,
 }: Props) {
+  const { t: tr } = useI18n();
   // Collapsible because the panel can swell with 10+ DECAY_REVIEW urges
   // and push the Inspector tabs (Memory / Character / Threads / Arcs)
   // below the fold. The flex-shrink-0 on the root keeps the panel out
@@ -66,12 +68,12 @@ export function ThinkPanel({
           <span className="text-neutral-600 text-[9px]">
             {collapsed ? "▸" : "▾"}
           </span>
-          {characterName ? `${characterName} — thinking` : "Thinking"}
+          {characterName ? tr("thinkPanel.thinking", { name: characterName }) : tr("thinkPanel.thinking2")}
           {hasAnything && (
             <span className="ml-1 text-[9px] font-mono text-amber-500/80 normal-case tracking-normal">
-              {triggers.length > 0 ? `${triggers.length} urges` : ""}
+              {triggers.length > 0 ? tr("thinkPanel.urges", { count: triggers.length }) : ""}
               {triggers.length > 0 && conflicts.length > 0 ? " · " : ""}
-              {conflicts.length > 0 ? `${conflicts.length} conflicts` : ""}
+              {conflicts.length > 0 ? tr("thinkPanel.conflicts", { count: conflicts.length }) : ""}
             </span>
           )}
         </button>
@@ -80,16 +82,16 @@ export function ThinkPanel({
             onClick={onRunThink}
             disabled={isThinking}
             className="text-[11px] rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-neutral-300 px-2 py-0.5"
-            title="Run think() — consolidates memories, detects conflicts, generates urges"
+            title={tr("thinkPanel.runThinkConsolidatesMemoriesDetectsConflicts")}
           >
-            {isThinking ? "…" : "think"}
+            {isThinking ? "…" : tr("thinkPanel.think")}
           </button>
         )}
       </div>
 
       {!collapsed && !hasAnything && (
         <p className="text-[11px] text-neutral-600 italic px-4 pb-3">
-          No pending urges or conflicts. Hit think to consolidate.
+          {tr("thinkPanel.noPendingUrgesOrConflictsHit")}
         </p>
       )}
 
@@ -98,7 +100,7 @@ export function ThinkPanel({
           {triggers.length > 0 && (
         <section className="px-4 py-2 border-t border-neutral-900">
           <p className="text-[10px] uppercase tracking-wider text-amber-500/80 mb-1.5 font-semibold">
-            urges ({triggers.length})
+            {tr("thinkPanel.urges2")}{triggers.length})
           </p>
           <ul className="space-y-1.5">
             {triggers.slice(0, 5).map((t) => (
@@ -119,11 +121,11 @@ export function ThinkPanel({
                   </span>
                 </div>
                 <div className="text-neutral-200 leading-snug mt-1">
-                  {t.reason || "(no reason given)"}
+                  {t.reason || tr("thinkPanel.noReasonGiven")}
                 </div>
                 {t.suggested_action && (
                   <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
-                    suggest: {t.suggested_action}
+                    {tr("thinkPanel.suggest")} {t.suggested_action}
                   </div>
                 )}
                 <div className="opacity-0 group-hover:opacity-100 flex gap-1 mt-1.5">
@@ -133,11 +135,11 @@ export function ThinkPanel({
                       className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-700/60 hover:bg-emerald-700 text-emerald-50"
                       title={
                         t.trigger_type === "redundancy"
-                          ? "Apply the suggested action (consolidate / forget)"
-                          : "Have the character act on this now"
+                          ? tr("thinkPanel.applyTheSuggestedActionConsolidateForget")
+                          : tr("thinkPanel.haveTheCharacterActOnThis")
                       }
                     >
-                      act
+                      {tr("thinkPanel.act")}
                     </button>
                   )}
                   {onDismissTrigger && (
@@ -145,7 +147,7 @@ export function ThinkPanel({
                       onClick={() => onDismissTrigger(t.id)}
                       className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
                     >
-                      dismiss
+                      {tr("thinkPanel.dismiss")}
                     </button>
                   )}
                 </div>
@@ -154,7 +156,7 @@ export function ThinkPanel({
           </ul>
           {triggers.length > 5 && (
             <p className="text-[10px] text-neutral-600 mt-1">
-              +{triggers.length - 5} more
+              +{triggers.length - 5} {tr("thinkPanel.more")}
             </p>
           )}
         </section>
@@ -163,7 +165,7 @@ export function ThinkPanel({
           {conflicts.length > 0 && (
         <section className="px-4 py-2 border-t border-neutral-900">
           <p className="text-[10px] uppercase tracking-wider text-red-500/80 mb-1.5 font-semibold">
-            conflicts ({conflicts.length})
+            {tr("thinkPanel.conflicts2")}{conflicts.length})
           </p>
           <ul className="space-y-1.5">
             {conflicts.slice(0, 3).map((c) => (
@@ -177,7 +179,7 @@ export function ThinkPanel({
                   </span>
                   {c.entity && (
                     <span className="text-[9px] text-neutral-500 font-mono">
-                      entity={c.entity}
+                      {tr("thinkPanel.entity")}{c.entity}
                     </span>
                   )}
                   <span className="text-[9px] text-neutral-500 font-mono ml-auto">
@@ -189,13 +191,13 @@ export function ThinkPanel({
                     <span className="text-[9px] text-neutral-500 font-mono mr-1.5">
                       A
                     </span>
-                    {c.a?.text ?? "(memory not found)"}
+                    {c.a?.text ?? tr("thinkPanel.memoryNotFound")}
                   </div>
                   <div className="border-l-2 border-red-400/60 pl-2">
                     <span className="text-[9px] text-neutral-500 font-mono mr-1.5">
                       B
                     </span>
-                    {c.b?.text ?? "(memory not found)"}
+                    {c.b?.text ?? tr("thinkPanel.memoryNotFound")}
                   </div>
                 </div>
                 {c.detection_reason && (
@@ -209,25 +211,25 @@ export function ThinkPanel({
                       onClick={() => onResolveConflict(c.id, "keep_a")}
                       className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
                     >
-                      keep A
+                      {tr("thinkPanel.keepA")}
                     </button>
                     <button
                       onClick={() => onResolveConflict(c.id, "keep_b")}
                       className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
                     >
-                      keep B
+                      {tr("thinkPanel.keepB")}
                     </button>
                     <button
                       onClick={() => onResolveConflict(c.id, "merge")}
                       className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
                     >
-                      merge
+                      {tr("thinkPanel.merge")}
                     </button>
                     <button
                       onClick={() => onResolveConflict(c.id, "dismiss")}
                       className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-red-900/60 text-neutral-300 ml-auto"
                     >
-                      dismiss
+                      {tr("thinkPanel.dismiss")}
                     </button>
                   </div>
                 )}
@@ -236,7 +238,7 @@ export function ThinkPanel({
           </ul>
           {conflicts.length > 3 && (
             <p className="text-[10px] text-neutral-600 mt-1">
-              +{conflicts.length - 3} more conflicts
+              +{conflicts.length - 3} {tr("thinkPanel.moreConflicts")}
             </p>
           )}
             </section>

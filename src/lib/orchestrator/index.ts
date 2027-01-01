@@ -6,7 +6,7 @@
 
 import { limit } from "../limits";
 import type { LlmProvider } from "../providers";
-import type { YantrikClient } from "../yantrikdb/client";
+import type { MemoryService } from "../memory/service";
 import { withAntiConfabulation } from "./anti-confabulation";
 import { composeContext, renderContext, approxTokens } from "./compose";
 import { retrieveForTurn, type RetrievalResult } from "./pipeline";
@@ -22,7 +22,7 @@ import { splitOoc } from "./ooc";
 import { imageDirection, narrateUserTurn } from "../vision/narrate";
 
 export interface OrchestratorDeps {
-  client: YantrikClient;
+  client: MemoryService;
   provider: LlmProvider;
   model: string;
   getRecentTurns: (sessionId: string) => Promise<ChatTurn[]>;
@@ -144,13 +144,6 @@ export class Orchestrator {
     // History is read first so a short user message can be anchored to what
     // it replies to when building the recall query.
     const recent = await this.deps.getRecentTurns(req.session_id);
-    const retrieval = await retrieveForTurn(this.deps.client, req, {
-      mcpEnabledResources: opts?.mcpEnabledResources,
-      mcpRegistry: this.deps.mcpRegistry,
-      recentTurns: recent,
-    });
-    const t1 = performance.now();
-
     // Build scan text from the current user message + most-recent turns for
     // lorebook keyword matching. Default scan depth = 3 messages back.
     const scanText = [
@@ -161,12 +154,22 @@ export class Orchestrator {
       .filter((s) => s.length > 0)
       .join("\n");
 
-    const activatedLore = await scanLorebook(this.deps.client, {
-      character_id: req.character.id,
-      world_id: req.character.world_id,
-      world_ids: req.character.world_ids,
-      recent_text: scanText,
-    }).catch(() => []);
+    // Both reads depend only on the history, not on each other. A failed
+    // optional lorebook lookup must not mask a failed primary memory read.
+    const [retrieval, activatedLore] = await Promise.all([
+      retrieveForTurn(this.deps.client, req, {
+        mcpEnabledResources: opts?.mcpEnabledResources,
+        mcpRegistry: this.deps.mcpRegistry,
+        recentTurns: recent,
+      }),
+      scanLorebook(this.deps.client, {
+        character_id: req.character.id,
+        world_id: req.character.world_id,
+        world_ids: req.character.world_ids,
+        recent_text: scanText,
+      }).catch(() => []),
+    ]);
+    const t1 = performance.now();
     const { before: loreBefore, after: loreAfter } =
       partitionByPosition(activatedLore);
 
@@ -265,6 +268,7 @@ export class Orchestrator {
       model: this.deps.model,
       system: rendered.system,
       messages: rendered.history,
+      session_id: req.session_id,
       max_tokens: this.deps.maxResponseTokens ?? limit("reply.default_tokens"),
       sampling: this.deps.sampling,
       signal: opts?.signal,

@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Browse Grimoire modal. Lists installed out-of-tree plugins (from the
 // server's /api/grimoire/plugins endpoint), shows their declared
 // permissions + load state, and offers install via git URL + uninstall.
@@ -45,6 +46,7 @@ interface Props {
 }
 
 export function BrowseGrimoireModal({ onClose }: Props) {
+  const { t: tr } = useI18n();
   const [catalog, setCatalog] = useState<CatalogResponse>({
     version: 0,
     plugins: [],
@@ -59,14 +61,14 @@ export function BrowseGrimoireModal({ onClose }: Props) {
     try {
       const res = await fetch("/api/grimoire/plugins", { cache: "no-cache" });
       if (!res.ok) {
-        setFeedback(`catalog fetch failed: ${res.status}`);
+        setFeedback(tr("browseModal.catalogFetchFailed", { status: res.status }));
         return;
       }
       const data = (await res.json()) as CatalogResponse;
       setCatalog(data);
     } catch (e) {
       setFeedback(
-        `catalog fetch threw: ${e instanceof Error ? e.message : String(e)}`
+        tr("browseModal.catalogFetchThrew", { error: e instanceof Error ? e.message : String(e) })
       );
     } finally {
       setFetching(false);
@@ -91,15 +93,15 @@ export function BrowseGrimoireModal({ onClose }: Props) {
       });
       const json = (await res.json()) as { ok?: boolean; id?: string; error?: string };
       if (!res.ok || !json.ok) {
-        setFeedback(`✗ install failed: ${json.error ?? res.status}`);
+        setFeedback(tr("browseModal.installFailed", { error: json.error ?? res.status }));
         return;
       }
-      setFeedback(`✓ installed ${json.id} — reloading catalog`);
+      setFeedback(tr("browseModal.installedReloadingCatalog", { id: json.id ?? "" }));
       setInstallUrl("");
       await refreshCatalog();
     } catch (e) {
       setFeedback(
-        `install threw: ${e instanceof Error ? e.message : String(e)}`
+        tr("browseModal.installThrew", { error: e instanceof Error ? e.message : String(e) })
       );
     } finally {
       setInstalling(false);
@@ -107,7 +109,7 @@ export function BrowseGrimoireModal({ onClose }: Props) {
   }
 
   async function onUninstall(id: string): Promise<void> {
-    if (!confirm(`Uninstall "${id}"? This deletes the plugin directory.`)) return;
+    if (!confirm(tr("browseModal.uninstallThisDeletesThePluginDirectory", { id }))) return;
     setFeedback(null);
     try {
       const res = await fetch(
@@ -116,14 +118,14 @@ export function BrowseGrimoireModal({ onClose }: Props) {
       );
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
-        setFeedback(`✗ uninstall failed: ${json.error ?? res.status}`);
+        setFeedback(tr("browseModal.uninstallFailed", { error: json.error ?? res.status }));
         return;
       }
-      setFeedback(`✓ uninstalled ${id}`);
+      setFeedback(tr("browseModal.uninstalled", { id }));
       await refreshCatalog();
     } catch (e) {
       setFeedback(
-        `uninstall threw: ${e instanceof Error ? e.message : String(e)}`
+        tr("browseModal.uninstallThrew", { error: e instanceof Error ? e.message : String(e) })
       );
     }
   }
@@ -140,11 +142,10 @@ export function BrowseGrimoireModal({ onClose }: Props) {
         <header className="px-5 py-3 border-b border-neutral-800 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-neutral-100">
-              Browse Grimoire
+              {tr("browseModal.browseGrimoire")}
             </h2>
             <p className="text-[11px] text-neutral-500 mt-0.5">
-              Plugins installed from <code className="text-emerald-400">~/.chronicler/plugins/</code>.
-              Add more by git URL.
+              {tr("browseModal.pluginsInstalledFrom")} <code className="text-emerald-400">~/.chronicler/plugins/</code>{tr("browseModal.addMoreByGitUrl")}
             </p>
           </div>
           <button
@@ -159,7 +160,7 @@ export function BrowseGrimoireModal({ onClose }: Props) {
         <section className="px-5 py-3 border-b border-neutral-800">
           <form onSubmit={onInstall} className="flex gap-2 items-end">
             <label className="flex-1 space-y-0.5 text-[12px]">
-              <span className="text-neutral-400">Install from git URL</span>
+              <span className="text-neutral-400">{tr("browseModal.installFromGitUrl")}</span>
               <input
                 type="text"
                 value={installUrl}
@@ -173,7 +174,7 @@ export function BrowseGrimoireModal({ onClose }: Props) {
               disabled={installing || installUrl.trim().length === 0}
               className="rounded bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-[12px] disabled:bg-neutral-700 disabled:text-neutral-500"
             >
-              {installing ? "installing…" : "install"}
+              {installing ? tr("browseModal.installing") : tr("browseModal.install")}
             </button>
           </form>
           {feedback && (
@@ -184,7 +185,7 @@ export function BrowseGrimoireModal({ onClose }: Props) {
         <div className="flex-1 overflow-y-auto px-5 py-3">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-[11px] uppercase tracking-wider text-neutral-500">
-              Installed ({catalog.plugins.length})
+              {tr("browseModal.installed")}{catalog.plugins.length})
             </h3>
             <button
               type="button"
@@ -192,15 +193,13 @@ export function BrowseGrimoireModal({ onClose }: Props) {
               disabled={fetching}
               className="text-[10px] text-emerald-400 hover:text-emerald-300 disabled:opacity-50"
             >
-              {fetching ? "refreshing…" : "refresh"}
+              {fetching ? tr("browseModal.refreshing") : tr("browseModal.refresh")}
             </button>
           </div>
 
           {catalog.plugins.length === 0 ? (
             <p className="text-[12px] text-neutral-600 italic px-2 py-6 text-center">
-              No out-of-tree plugins installed yet. Try installing one via git
-              URL above, or drop a folder into <code>~/.chronicler/plugins/</code> on
-              your host.
+              {tr("browseModal.noOutOfTreePluginsInstalled")} <code>~/.chronicler/plugins/</code> {tr("browseModal.onYourHost")}
             </p>
           ) : (
             <ul className="space-y-2">
@@ -216,10 +215,7 @@ export function BrowseGrimoireModal({ onClose }: Props) {
         </div>
 
         <footer className="px-5 py-3 border-t border-neutral-800 text-[11px] text-neutral-500 leading-relaxed">
-          Plugins ship with declared capabilities (network / filesystem / llm /
-          memory). Enforcement applies to the SDK-wrapped api; plugins that
-          import raw node modules bypass enforcement. Only install Grimoire
-          entries from authors you trust.
+          {tr("browseModal.pluginsShipWithDeclaredCapabilitiesNetwork")}
         </footer>
       </div>
     </div>
@@ -232,6 +228,7 @@ interface CardProps {
 }
 
 function PluginCard({ entry, onUninstall }: CardProps) {
+  const { t: tr } = useI18n();
   const m = entry.manifest;
   const perms = m.permissions ?? {};
   const contrib = m.contributes ?? {};
@@ -248,7 +245,7 @@ function PluginCard({ entry, onUninstall }: CardProps) {
             </span>
             {entry.error && (
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-700/70 text-rose-100">
-                error
+                {tr("browseModal.error")}
               </span>
             )}
           </div>
@@ -266,7 +263,7 @@ function PluginCard({ entry, onUninstall }: CardProps) {
           onClick={onUninstall}
           className="rounded border border-rose-800/60 hover:border-rose-700 px-2 py-0.5 text-[10px] text-rose-300"
         >
-          uninstall
+          {tr("browseModal.uninstall")}
         </button>
       </header>
 
@@ -281,7 +278,7 @@ function PluginCard({ entry, onUninstall }: CardProps) {
           <span
             key={`h${i}`}
             className="px-1.5 py-0.5 rounded bg-emerald-900/50 text-emerald-200"
-            title={`${h.type} hook`}
+            title={tr("browseModal.hook", { type: h.type })}
           >
             {h.point}
           </span>
@@ -306,29 +303,29 @@ function PluginCard({ entry, onUninstall }: CardProps) {
 
       <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] text-neutral-500">
         <span>
-          network:{" "}
+          {tr("browseModal.network")}{" "}
           <code className="text-neutral-400">
             {perms.network && perms.network.length > 0
               ? perms.network.join(", ")
-              : "none"}
+              : tr("browseModal.none")}
           </code>
         </span>
         <span>
-          llm:{" "}
+          {tr("browseModal.llm")}{" "}
           <code className="text-neutral-400">
-            {perms.llm ? "yes" : "no"}
+            {perms.llm ? tr("common.yes") : tr("common.no")}
           </code>
         </span>
         <span>
-          fs:{" "}
+          {tr("browseModal.fs")}{" "}
           <code className="text-neutral-400">
-            {String(perms.filesystem ?? "none")}
+            {String(perms.filesystem ?? tr("browseModal.none"))}
           </code>
         </span>
         <span>
-          memory:{" "}
+          {tr("browseModal.memory")}{" "}
           <code className="text-neutral-400">
-            {String(perms.memory ?? "none")}
+            {String(perms.memory ?? tr("browseModal.none"))}
           </code>
         </span>
       </div>

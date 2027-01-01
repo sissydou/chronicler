@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // "The story so far" — the chapters that stand in for everything older than the
 // recent messages. Visible and editable on purpose: players hand-write summaries
 // today because they can't trust or correct an invisible one. An edited chapter
@@ -18,6 +19,7 @@ interface Props {
 const OPEN_KEY = "chronicler:story-hud-open";
 
 export function StoryHud({ chronicle, busy, onEditChapter, onDeleteChapter, onEditEarlier, onRebuild }: Props) {
+  const { t: tr } = useI18n();
   const [open, setOpen] = useState(() => {
     try {
       return window.localStorage.getItem(OPEN_KEY) === "1";
@@ -58,37 +60,36 @@ export function StoryHud({ chronicle, busy, onEditChapter, onDeleteChapter, onEd
       <div className="px-3 sm:px-6 py-1.5 flex items-center gap-2 text-[11px]">
         <button type="button" onClick={toggle} aria-expanded={open} className="flex items-center gap-1.5 text-neutral-400 hover:text-neutral-100">
           <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-          <span className="uppercase tracking-wider text-[10px] font-semibold">Story so far</span>
+          <span className="uppercase tracking-wider text-[10px] font-semibold">{tr("storyHud.storySoFar")}</span>
           <span className="text-neutral-500">
-            {chronicle.chapters.length} chapter{chronicle.chapters.length === 1 ? "" : "s"}
-            {chronicle.earlier ? " + earlier" : ""}
+            {tr("storyHud.chapterCount", { count: chronicle.chapters.length })}
+            {chronicle.earlier ? tr("storyHud.earlier") : ""}
           </span>
-          {busy && <span className="text-emerald-400 animate-pulse" aria-label="Writing">●</span>}
+          {busy && <span className="text-emerald-400 animate-pulse" aria-label={tr("storyHud.writing")}>●</span>}
         </button>
         {open && (
           <button
             type="button"
             onClick={() => {
-              if (window.confirm("Rebuild the whole story summary from the chat? Chapters you edited will be replaced.")) onRebuild();
+              if (window.confirm(tr("storyHud.rebuildTheWholeStorySummaryFrom"))) onRebuild();
             }}
             className="ml-auto text-neutral-500 hover:text-neutral-100"
           >
-            rebuild
+            {tr("storyHud.rebuild")}
           </button>
         )}
       </div>
       {open && (
         <div className="px-3 sm:px-6 pb-2.5 space-y-1.5 max-h-56 overflow-y-auto">
           <p className="text-[10px] text-neutral-600 leading-snug">
-            Older messages are summarised here so the story remembers them after they leave the recent window. Edit anything
-            that's wrong — an edited chapter is never rewritten.
+            {tr("storyHud.olderMessagesAreSummarisedHereSo")}
           </p>
           {chronicle.earlier && (
-            <Entry label="earlier" text={chronicle.earlier} editing={editing === "earlier"} draft={draft} setDraft={setDraft} box={box}
+            <Entry label={tr("storyHud.earlier2")} text={chronicle.earlier} editing={editing === "earlier"} draft={draft} setDraft={setDraft} box={box}
               onEdit={() => start("earlier", chronicle.earlier ?? "")} onSave={save} onCancel={() => setEditing(null)} />
           )}
           {chronicle.chapters.map((ch, i) => (
-            <Entry key={ch.id} label={`${i + 1}${ch.edited ? " · edited" : ""}${ch.fallback ? " · plain extract" : ""}`} text={ch.text}
+            <Entry key={ch.id} label={`${i + 1}${ch.edited ? tr("storyHud.edited") : ""}${ch.fallback ? tr("storyHud.plainExtract") : ""}`} text={ch.text}
               editing={editing === ch.id} draft={draft} setDraft={setDraft} box={box}
               onEdit={() => start(ch.id, ch.text)} onSave={save} onCancel={() => setEditing(null)} onDelete={() => onDeleteChapter(ch.id)} />
           ))}
@@ -102,15 +103,16 @@ function Entry(p: {
   label: string; text: string; editing: boolean; draft: string; setDraft: (s: string) => void; box: string;
   onEdit: () => void; onSave: () => void; onCancel: () => void; onDelete?: () => void;
 }) {
+  const { t: tr } = useI18n();
   return (
     <div className="rounded-md border border-neutral-800 bg-neutral-900/40 px-2.5 py-1.5">
       <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-neutral-500">
         <span>{p.label}</span>
         {!p.editing && (
           <span className="ml-auto flex gap-2 normal-case tracking-normal">
-            <button type="button" onClick={p.onEdit} className="hover:text-neutral-100">edit</button>
+            <button type="button" onClick={p.onEdit} className="hover:text-neutral-100">{tr("common.edit")}</button>
             {p.onDelete && (
-              <button type="button" onClick={p.onDelete} className="hover:text-rose-300" aria-label="Delete this chapter" title="Delete this chapter">✕</button>
+              <button type="button" onClick={p.onDelete} className="hover:text-rose-300" aria-label={tr("storyHud.deleteThisChapter")} title={tr("storyHud.deleteThisChapter")}>✕</button>
             )}
           </span>
         )}
@@ -119,8 +121,8 @@ function Entry(p: {
         <div className="mt-1 space-y-1">
           <textarea className={p.box} rows={4} value={p.draft} onChange={(e) => p.setDraft(e.target.value)} />
           <div className="flex gap-2">
-            <button type="button" onClick={p.onSave} className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] text-white">Save</button>
-            <button type="button" onClick={p.onCancel} className="rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-300">Cancel</button>
+            <button type="button" onClick={p.onSave} className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] text-white">{tr("sceneHud.save")}</button>
+            <button type="button" onClick={p.onCancel} className="rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-300">{tr("sceneHud.cancel")}</button>
           </div>
         </div>
       ) : (

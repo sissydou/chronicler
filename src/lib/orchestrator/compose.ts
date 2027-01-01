@@ -5,7 +5,7 @@
 import type { ChatTurn, ComposedContext, TokenBudget, TokenUsage } from "./types";
 import { defaultTokenBudget } from "./types";
 import type { RetrievalResult, SurfacedSkill } from "./pipeline";
-import type { RecallResult } from "../yantrikdb/types";
+import type { RecallResult } from "../memory/types";
 import { findOverusedPhrases } from "./anti-slop";
 import { narrateUserTurn } from "../vision/narrate";
 import type { SkillState } from "../instrumentation/skill-transition-log";

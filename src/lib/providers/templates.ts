@@ -13,6 +13,7 @@
 // class to providers/index.ts instead.
 
 import type { ProviderConfigEntry } from "../config";
+import { OPENCODE_GO_BASE } from "./opencode-go";
 
 export interface ProviderTemplate {
   /** Short id used as the `key` and a hint when generating instance ids. */
@@ -47,6 +48,20 @@ export const PROVIDER_TEMPLATES: ProviderTemplate[] = [
       api_key: "",
       model: "qwen3:4b",
       disable_thinking: true,
+    }),
+  },
+  {
+    key: "opencode-go",
+    label: "OpenCode Go",
+    hint: "OpenCode Go subscription and API key. Intended for coding agents.",
+    build: () => ({
+      id: nextId("opencode-go"),
+      kind: "openai-compat",
+      label: "OpenCode Go",
+      base_url: OPENCODE_GO_BASE,
+      api_key: "",
+      model: "glm-5.3-flash",
+      thinking_style: "none",
     }),
   },
   {

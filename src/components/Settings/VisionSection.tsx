@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Settings → Vision. Which model reads images the player shares.
 //
 // Chosen from the same provider list as everything else, so a strong text-only
@@ -18,6 +19,7 @@ export function VisionSection({
   value: ChroniclerConfig;
   onChange: (next: ChroniclerConfig) => void;
 }) {
+  const { t: tr } = useI18n();
   const [detect, setDetect] = useState<string | null>(null);
   const [cleared, setCleared] = useState(false);
   const effective = providerForRole(value, "vision");
@@ -27,14 +29,14 @@ export function VisionSection({
     onChange({ ...value, providers: value.providers.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
   async function runDetect(p: ProviderConfigEntry): Promise<void> {
-    setDetect("Checking…");
+    setDetect(tr("visionSection.checking"));
     const can = await detectVision(p, proxyPostJson);
     if (can === undefined) {
-      setDetect(p.kind === "ollama" ? "Could not reach the model server to check." : "Only Ollama models can be detected — tick the box yourself.");
+      setDetect(p.kind === "ollama" ? tr("visionSection.couldNotReachTheModelServer") : tr("visionSection.onlyOllamaModelsCanBeDetected"));
       return;
     }
     setProvider(p.id, { supports_vision: can });
-    setDetect(can ? "This model can read images." : "This model cannot read images.");
+    setDetect(can ? tr("visionSection.thisModelCanReadImages") : tr("visionSection.thisModelCannotReadImages"));
   }
 
   const select = "w-full rounded-md bg-neutral-900/70 border border-neutral-700 px-2 py-1 text-xs text-neutral-100";
@@ -44,15 +46,13 @@ export function VisionSection({
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-neutral-200 mb-2">Vision</h3>
+      <h3 className="text-sm font-semibold text-neutral-200 mb-2">{tr("visionSection.vision")}</h3>
       <div className="border border-neutral-800 rounded-md p-3 bg-neutral-950 space-y-2">
         <p className="text-[11px] text-neutral-500 leading-relaxed">
-          Lets you attach an image to a message. A vision model writes a short description, you can edit it,
-          and only that description reaches the story — the story model never sees the image, and the
-          description is never saved to memory. Images you share are stored in this browser.
+          {tr("visionSection.letsYouAttachAnImageTo")}
         </p>
         <label className="block text-[10px] uppercase tracking-wider text-neutral-500">
-          Vision model
+          {tr("visionSection.visionModel")}
           <select
             className={select}
             value={value.roles?.vision ?? ""}
@@ -64,13 +64,13 @@ export function VisionSection({
               setDetect(null);
             }}
           >
-            <option value="">Same as chat (if it can read images)</option>
+            <option value="">{tr("visionSection.sameAsChatIfItCan")}</option>
             {value.providers
               .filter((p) => p.kind !== "mock")
               .map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label} — {p.model}
-                  {p.supports_vision ? " (reads images)" : ""}
+                  {p.supports_vision ? tr("visionSection.readsImages") : ""}
                 </option>
               ))}
           </select>
@@ -84,7 +84,7 @@ export function VisionSection({
                 checked={target.supports_vision === true}
                 onChange={(e) => setProvider(target.id, { supports_vision: e.target.checked })}
               />
-              {target.label} can read images
+              {target.label} {tr("visionSection.canReadImages")}
             </label>
             {target.kind === "ollama" && (
               <button
@@ -92,7 +92,7 @@ export function VisionSection({
                 onClick={() => void runDetect(target)}
                 className="rounded-md border border-neutral-700 hover:border-emerald-500/60 px-2.5 py-1 text-xs text-neutral-200"
               >
-                Detect
+                {tr("visionSection.detect")}
               </button>
             )}
             {detect && <span className="text-[11px] text-neutral-400">{detect}</span>}
@@ -101,8 +101,8 @@ export function VisionSection({
 
         <p className={`text-[11px] ${effective ? "text-emerald-300" : "text-neutral-500"}`}>
           {effective
-            ? `Attaching images is on — they will be described by ${effective.label} (${effective.model}).`
-            : "Off — no vision model is set and the chat model isn't marked as able to read images."}
+            ? tr("visionSection.visionEnabled", { label: effective.label, model: effective.model })
+            : tr("visionSection.offNoVisionModelIsSet")}
         </p>
 
         <button
@@ -113,7 +113,7 @@ export function VisionSection({
           }}
           className="rounded-md border border-neutral-700 hover:border-neutral-500 px-2.5 py-1 text-xs text-neutral-400"
         >
-          {cleared ? "Stored images cleared" : "Clear stored images"}
+          {cleared ? tr("visionSection.storedImagesCleared") : tr("visionSection.clearStoredImages")}
         </button>
       </div>
     </div>

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { THEMES, applyTheme, getStoredThemeId } from "../../lib/ui/theme";
+import { useI18n } from "../../lib/i18n";
 
 /** Appearance picker. Applies instantly and persists per device — a theme is
  *  a display preference, so it is deliberately not part of the saved config
  *  (no Save button, and it is not carried in backups). */
 export function ThemePicker() {
+  const { t: tr, localize } = useI18n();
   const [active, setActive] = useState(getStoredThemeId);
 
   function choose(id: string): void {
@@ -14,10 +16,10 @@ export function ThemePicker() {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-neutral-200 mb-2">Appearance</h3>
+      <h3 className="text-sm font-semibold text-neutral-200 mb-2">{tr("settings.appearance")}</h3>
       <div
         role="radiogroup"
-        aria-label="Theme"
+        aria-label={tr("settings.theme")}
         className="grid grid-cols-2 sm:grid-cols-3 gap-2"
       >
         {THEMES.map((t) => {
@@ -44,10 +46,10 @@ export function ThemePicker() {
                 <span className="w-6 h-4 rounded" style={{ background: t.swatch[2] }} />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-neutral-100">{t.name}</span>
-                <span className="text-[10px] text-neutral-500">{t.mode}</span>
+                <span className="text-xs font-medium text-neutral-100">{localize(`theme.${t.id}.name`, t.name)}</span>
+                <span className="text-[10px] text-neutral-500">{tr(`theme.mode.${t.mode}`)}</span>
               </div>
-              <p className="text-[10px] text-neutral-400 leading-snug mt-0.5">{t.blurb}</p>
+              <p className="text-[10px] text-neutral-400 leading-snug mt-0.5">{localize(`theme.${t.id}.blurb`, t.blurb)}</p>
             </button>
           );
         })}

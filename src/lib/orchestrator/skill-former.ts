@@ -20,7 +20,7 @@
 
 import { limit } from "../limits";
 import type { LlmProvider } from "../providers";
-import type { YantrikClient } from "../yantrikdb/client";
+import type { SkillStore } from "../memory/service";
 
 export type SkillType =
   | "procedure"
@@ -91,7 +91,7 @@ export class SkillFormer {
   private cache = new Map<string, SkillVerdict>();
 
   constructor(
-    private client: YantrikClient,
+    private client: Pick<SkillStore, "skillDefine">,
     private provider: LlmProvider,
     private model: string,
     private maxParallel = 3

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useI18n, type MessageKey } from "../../lib/i18n";
+import { memo, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { ChatTurn, TurnAttachment } from "../../lib/orchestrator/types";
 import { getImage } from "../../lib/vision/attachments";
@@ -96,6 +97,7 @@ export function ChatPane({
   slashCommands = [],
   onSlashCommand,
 }: Props) {
+  const { t: tr } = useI18n();
   const [draft, setDraft] = useState("");
   const [impersonating, setImpersonating] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -218,7 +220,7 @@ export function ChatPane({
       {recap && (
         <div className="px-3 sm:px-6 py-3 border-b border-neutral-800 bg-neutral-950/60">
           <p className="text-[11px] uppercase tracking-wider text-emerald-500/70 font-semibold">
-            Previously on…
+            {tr("chat.previouslyOn")}
           </p>
           {recap && (
             <div className="text-sm text-neutral-300 mt-1 leading-relaxed prose prose-invert prose-sm max-w-none">
@@ -228,7 +230,7 @@ export function ChatPane({
           {activeArcsLine && (
             <p className="text-[12px] text-neutral-400 mt-2 leading-snug">
               <span className="text-[10px] uppercase tracking-wider text-violet-400/80 font-semibold mr-1.5">
-                arcs:
+                {tr("chat.arcs")}
               </span>
               {activeArcsLine}
             </p>
@@ -313,7 +315,7 @@ export function ChatPane({
       {slashMatches.length > 0 && (
         <div className="border-t border-neutral-800 bg-neutral-950 px-4 py-1.5 text-[11px] space-y-0.5">
           <p className="text-neutral-500 uppercase tracking-wider text-[9px] mb-1">
-            Slash commands
+            {tr("chat.slashCommands")}
           </p>
           {slashMatches.map((c) => (
             <button
@@ -341,7 +343,7 @@ export function ChatPane({
           }}
           className="absolute left-1/2 -translate-x-1/2 bottom-36 z-10 rounded-full border border-emerald-500/60 bg-neutral-900/90 backdrop-blur px-3.5 py-1 text-xs text-neutral-100 shadow-lg shadow-black/30 hover:border-emerald-400"
         >
-          ↓ newer messages
+          {tr("chat.newerMessages")}
         </button>
       )}
       {turns.length > 0 && !isThinking && (
@@ -349,7 +351,7 @@ export function ChatPane({
           <div
             className="mx-auto max-w-3xl flex gap-2 overflow-x-auto pb-1"
             role="group"
-            aria-label="Steer the story"
+            aria-label={tr("chat.steerTheStory")}
           >
             {STEERS.map((st) => (
               <button
@@ -360,14 +362,14 @@ export function ChatPane({
                 className="shrink-0 rounded-full border border-neutral-700/80 bg-neutral-900/50 px-3 py-1 text-[11px] text-neutral-300 hover:border-emerald-500/70 hover:text-neutral-100"
               >
                 <span aria-hidden="true" className="text-emerald-400 mr-1">{st.glyph}</span>
-                {st.label}
+                {tr(st.label)}
               </button>
             ))}
           </div>
         </div>
       )}
       <form
-        className="px-3 sm:px-6 pb-4 pt-2"
+        className="px-3 sm:px-6 pb-4 pt-2 chr-safe-bottom"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -394,16 +396,16 @@ export function ChatPane({
             <div className="flex items-start gap-3 px-3 pt-3">
               <img
                 src={pending.thumb}
-                alt={pending.attachment?.description || "Attached image"}
+                alt={pending.attachment?.description || tr("chat.attachedImage")}
                 className="h-16 w-16 shrink-0 rounded-lg border border-neutral-700 object-cover"
               />
               <div className="min-w-0 flex-1">
                 {pending.status === "describing" ? (
-                  <p className="pt-1 text-xs text-emerald-300 animate-pulse">Describing the image… ({vision?.label})</p>
+                  <p className="pt-1 text-xs text-emerald-300 animate-pulse">{tr("chat.describingTheImage")}{vision?.label})</p>
                 ) : (
                   <>
                     <label className="block text-[10px] uppercase tracking-wider text-neutral-500">
-                      What the story will be told about this image — edit it if it's wrong
+                      {tr("chat.whatTheStoryWillBeTold")}
                     </label>
                     <textarea
                       value={pending.attachment?.description ?? ""}
@@ -413,7 +415,7 @@ export function ChatPane({
                     />
                     {pending.warning && <p className="mt-0.5 text-[11px] text-amber-300">{pending.warning}</p>}
                     {pending.attachment && !pending.attachment.description.trim() && (
-                      <p className="mt-0.5 text-[11px] text-neutral-500">Write a short description to send this image.</p>
+                      <p className="mt-0.5 text-[11px] text-neutral-500">{tr("chat.writeAShortDescriptionToSend")}</p>
                     )}
                   </>
                 )}
@@ -421,8 +423,8 @@ export function ChatPane({
               <button
                 type="button"
                 onClick={removePending}
-                aria-label="Remove image"
-                title="Remove image"
+                aria-label={tr("chat.removeImage")}
+                title={tr("chat.removeImage")}
                 className="text-neutral-500 hover:text-rose-300"
               >
                 ✕
@@ -430,6 +432,7 @@ export function ChatPane({
             </div>
           )}
           <textarea
+            data-chat-input
             ref={taRef}
             value={draft}
             onPaste={(e) => {
@@ -455,7 +458,7 @@ export function ChatPane({
                 onStop();
               }
             }}
-            placeholder={`Message ${characterName ?? "the character"}…  ( / for commands )`}
+            placeholder={tr("chat.placeholder", { name: characterName ?? tr("chat.theCharacter") })}
             rows={1}
             className="msg-text block w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[15px] leading-6 text-neutral-100 placeholder:text-neutral-500 border-0 focus:outline-none focus:!shadow-none focus:!border-transparent"
           />
@@ -464,9 +467,9 @@ export function ChatPane({
               {vision && (
                 <label
                   className="cursor-pointer rounded-md border border-neutral-700 px-2 py-1 text-xs text-neutral-300 hover:border-emerald-500/60 hover:text-neutral-100"
-                  title={`Attach an image — it is described by ${vision.label} (paste or drop also works)`}
+                  title={tr("chat.imageHint", { label: vision.label })}
                 >
-                  <span aria-hidden="true">📎</span> image
+                  <span aria-hidden="true">📎</span> {tr("chat.image")}
                   <input
                     type="file"
                     accept="image/*"
@@ -478,7 +481,7 @@ export function ChatPane({
                   />
                 </label>
               )}
-              <span className="hidden sm:inline">Enter to send · Shift+Enter for a new line · (( … )) steers the story</span>
+              <span className="hidden sm:inline">{tr("chat.enterToSendShiftEnterFor")}</span>
             </span>
             <div className="flex items-center gap-2 ml-auto">
               {onImpersonate && (
@@ -486,20 +489,20 @@ export function ChatPane({
                   type="button"
                   onClick={impersonate}
                   disabled={isThinking || impersonating}
-                  title="Have the model suggest what you might say next"
+                  title={tr("chat.haveTheModelSuggestWhatYou")}
                   className="rounded-lg border border-neutral-700 hover:border-emerald-500/60 disabled:opacity-50 text-neutral-300 hover:text-neutral-100 px-2.5 py-1.5 text-xs"
                 >
-                  {impersonating ? "…" : "✦ suggest"}
+                  {impersonating ? "…" : tr("chat.suggest")}
                 </button>
               )}
               {isThinking && onStop ? (
                 <button
                   type="button"
                   onClick={onStop}
-                  title="Stop generating (Esc)"
+                  title={tr("chat.stopGeneratingEsc")}
                   className="rounded-lg border border-rose-500/70 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 px-3.5 py-1.5 text-sm font-medium"
                 >
-                  ■ Stop
+                  {tr("chat.stop")}
                 </button>
               ) : (
                 <button
@@ -507,7 +510,7 @@ export function ChatPane({
                   disabled={!canSend}
                   className="rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 disabled:from-neutral-700 disabled:to-neutral-700 disabled:text-neutral-500 text-white px-4 py-1.5 text-sm font-medium shadow-md shadow-black/20"
                 >
-                  Send ↵
+                  {tr("chat.send")}
                 </button>
               )}
             </div>
@@ -532,7 +535,7 @@ interface BubbleProps {
   onFork?: (turnId: string) => void | Promise<void>;
 }
 
-function MessageBubble({
+const MessageBubble = memo(function MessageBubble({
   turn,
   displayName,
   avatarUrl,
@@ -545,6 +548,7 @@ function MessageBubble({
   onSwipeChange,
   onFork,
 }: BubbleProps) {
+  const { t: tr } = useI18n();
   const isUser = turn.role === "user";
   const [editing, setEditing] = useState(false);
   const [editDraft, setEditDraft] = useState(turn.content);
@@ -643,13 +647,13 @@ function MessageBubble({
                 className="text-[11px] px-2 py-0.5 rounded bg-neutral-700 hover:bg-neutral-600 text-neutral-200"
                 onClick={() => setEditing(false)}
               >
-                cancel
+                {tr("common.cancel")}
               </button>
               <button
                 className="text-[11px] px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white"
                 onClick={commitEdit}
               >
-                save
+                {tr("common.save")}
               </button>
             </div>
           </div>
@@ -672,7 +676,7 @@ function MessageBubble({
                   onSwipeChange(turn.id, (turn.swipe_index ?? 0) - 1)
                 }
                 className="w-5 h-5 flex items-center justify-center rounded hover:bg-neutral-700 disabled:opacity-30"
-                title="previous swipe"
+                title={tr("chat.previousSwipe")}
               >
                 ‹
               </button>
@@ -689,8 +693,8 @@ function MessageBubble({
                 className="w-5 h-5 flex items-center justify-center rounded hover:bg-neutral-700"
                 title={
                   (turn.swipe_index ?? 0) < (turn.swipes?.length ?? 1) - 1
-                    ? "next swipe"
-                    : "generate new swipe"
+                    ? tr("chat.nextSwipe")
+                    : tr("chat.generateNewSwipe")
                 }
               >
                 ›
@@ -705,23 +709,23 @@ function MessageBubble({
             } flex gap-0.5 bg-neutral-900 border border-neutral-700 rounded shadow px-0.5 py-0.5`}
           >
             {onEdit && (
-              <IconBtn title="edit" onClick={startEdit}>
+              <IconBtn title={tr("common.edit")} onClick={startEdit}>
                 ✎
               </IconBtn>
             )}
             {onRegenerate && !isUser && (
-              <IconBtn title="regenerate" onClick={() => onRegenerate(turn.id)}>
+              <IconBtn title={tr("chat.regenerate")} onClick={() => onRegenerate(turn.id)}>
                 ↻
               </IconBtn>
             )}
             {onContinue && !isUser && isLastAssistant && (
-              <IconBtn title="continue" onClick={() => onContinue(turn.id)}>
+              <IconBtn title={tr("chat.continue")} onClick={() => onContinue(turn.id)}>
                 ⇢
               </IconBtn>
             )}
             {onFork && (
               <IconBtn
-                title="fork — branch a new session from this turn"
+                title={tr("chat.forkBranchANewSessionFrom")}
                 onClick={() => onFork(turn.id)}
               >
                 ⑂
@@ -729,7 +733,7 @@ function MessageBubble({
             )}
             {onDelete && (
               <IconBtn
-                title="delete"
+                title={tr("common.delete")}
                 onClick={() => onDelete(turn.id)}
                 danger
               >
@@ -741,7 +745,7 @@ function MessageBubble({
       </div>
     </div>
   );
-}
+});
 
 function IconBtn({
   title,
@@ -776,11 +780,12 @@ function IconBtn({
 // a bubble that mirrors the assistant style so the layout doesn't jump
 // when the real reply takes its place.
 function ThinkingBubble({ characterName }: { characterName?: string }) {
+  const { t: tr } = useI18n();
   return (
     <div
       className="flex justify-start gap-2"
       aria-live="polite"
-      aria-label={`${characterName ?? "Character"} is composing a reply`}
+      aria-label={tr("chat.typing", { name: characterName ?? tr("app.characterFallback") })}
     >
       <div className="rounded-xl px-3.5 py-2.5 bg-neutral-800/70 border border-neutral-800">
         <p className="text-[10px] uppercase tracking-wider text-neutral-500 mb-1 font-semibold">
@@ -799,13 +804,14 @@ function ThinkingBubble({ characterName }: { characterName?: string }) {
 // Narrator-style row for system turns — dice rolls, /help output, scene
 // markers. Centered, muted, but still selectable + deletable so users can
 // clean up accidental commands.
-function NarratorRow({
+const NarratorRow = memo(function NarratorRow({
   turn,
   onDelete,
 }: {
   turn: ChatTurn;
   onDelete?: (id: string) => void;
 }) {
+  const { t: tr } = useI18n();
   const [hovered, setHovered] = useState(false);
   return (
     <div
@@ -822,7 +828,7 @@ function NarratorRow({
           <button
             className="absolute -right-7 top-1.5 text-[10px] text-neutral-600 hover:text-red-400"
             onClick={() => onDelete(turn.id)}
-            title="Remove this narrator line"
+            title={tr("chat.removeThisNarratorLine")}
           >
             ×
           </button>
@@ -830,15 +836,15 @@ function NarratorRow({
       </div>
     </div>
   );
-}
+});
 
 /** Openers offered on an empty chat. Plain text with *action* markup — the
  *  same convention the character replies use — so they read naturally. */
-const OPENERS: { label: string; text: string }[] = [
-  { label: "Set the scene", text: "*I step inside and take a moment to look around.*" },
-  { label: "Introduce yourself", text: "Hello. Who are you, and what brings you here?" },
-  { label: "Start with a question", text: "*I hesitate at the door.* Can I ask you something?" },
-  { label: "Pick up a thread", text: "Tell me about something that's been on your mind lately." },
+const OPENERS: { label: MessageKey; text: string }[] = [
+  { label: "chat.setTheScene", text: "*I step inside and take a moment to look around.*" },
+  { label: "chat.introduceYourself", text: "Hello. Who are you, and what brings you here?" },
+  { label: "chat.startWithAQuestion", text: "*I hesitate at the door.* Can I ask you something?" },
+  { label: "chat.pickUpAThread", text: "Tell me about something that's been on your mind lately." },
 ];
 
 function EmptyChat({
@@ -848,7 +854,8 @@ function EmptyChat({
   characterName?: string;
   onPick: (text: string) => void;
 }) {
-  const who = characterName ?? "the character";
+  const { t: tr } = useI18n();
+  const who = characterName ?? tr("chat.theCharacter");
   return (
     <div className="flex flex-col items-center text-center py-10 sm:py-16 px-2">
       <div
@@ -858,11 +865,10 @@ function EmptyChat({
         {who.charAt(0).toUpperCase()}
       </div>
       <h2 className="mt-4 text-lg font-semibold text-neutral-100">
-        Begin your story with {who}
+        {tr("chat.beginYourStoryWith")} {who}
       </h2>
       <p className="mt-1 text-xs text-neutral-400 max-w-sm">
-        Everything said here is remembered — facts, feelings and promises carry
-        into later scenes. Write your own opening below, or start with one of these.
+        {tr("chat.everythingSaidHereIsRememberedFacts")}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2 max-w-xl">
         {OPENERS.map((o) => (
@@ -873,7 +879,7 @@ function EmptyChat({
             title={o.text}
             className="rounded-full border border-neutral-700 bg-neutral-900/60 px-3.5 py-1.5 text-xs text-neutral-200 hover:border-emerald-500/70"
           >
-            {o.label}
+            {tr(o.label)}
           </button>
         ))}
       </div>
@@ -884,33 +890,33 @@ function EmptyChat({
 /** One-click story steering. Each sends an out-of-character directive
  *  ((…)) — the same channel players type by hand — so the model is told what
  *  to do next without it becoming dialogue or a remembered fact. */
-const STEERS: { label: string; glyph: string; directive: string }[] = [
+const STEERS: { label: MessageKey; glyph: string; directive: string }[] = [
   {
-    label: "Push the plot",
+    label: "chat.pushThePlot",
     glyph: "↗",
     directive:
       "Move the story forward: bring in a development, decision or discovery that changes the situation. Don't wait for me to drive.",
   },
   {
-    label: "Add friction",
+    label: "chat.addFriction",
     glyph: "⚡",
     directive:
       "Let there be real friction: characters may disagree, refuse or push back. Don't smooth things over or agree too quickly.",
   },
   {
-    label: "Complication",
+    label: "chat.complication",
     glyph: "✦",
     directive:
       "Introduce a believable complication or obstacle that raises the stakes, consistent with what is already established.",
   },
   {
-    label: "Slow down",
+    label: "chat.slowDown",
     glyph: "◔",
     directive:
       "Slow the pace: linger on this moment, on sensory detail and the characters' inner reactions, before moving on.",
   },
   {
-    label: "Time skip",
+    label: "chat.timeSkip",
     glyph: "⏭",
     directive:
       "Skip ahead a short while to the next meaningful moment, summarising what passes in a line or two.",
@@ -919,26 +925,27 @@ const STEERS: { label: string; glyph: string; directive: string }[] = [
 
 /** A user turn that was only a directive — shown as the director stepping in,
  *  not as something the player said in the story. */
-function DirectorRow({
+const DirectorRow = memo(function DirectorRow({
   turn,
   onDelete,
 }: {
   turn: ChatTurn;
   onDelete?: (turnId: string) => void | Promise<void>;
 }) {
+  const { t: tr } = useI18n();
   const note = splitOoc(turn.content).directives.join(" · ");
   return (
     <div id={`turn-${turn.id}`} className="group flex justify-center">
       <div className="relative max-w-[92%] sm:max-w-[80%] rounded-full border border-dashed border-emerald-500/40 bg-emerald-500/10 px-4 py-1.5 text-[12px] text-emerald-200 flex items-center gap-2">
         <span className="text-[10px] uppercase tracking-wider text-emerald-400/90 font-semibold">
-          Director
+          {tr("chat.director")}
         </span>
         <span className="italic text-neutral-300">{note}</span>
         {onDelete && (
           <button
             type="button"
-            aria-label="delete"
-            title="delete"
+            aria-label={tr("common.delete")}
+            title={tr("common.delete")}
             onClick={() => void onDelete(turn.id)}
             className="opacity-0 group-hover:opacity-100 text-neutral-500 hover:text-rose-300 text-[11px]"
           >
@@ -948,11 +955,12 @@ function DirectorRow({
       </div>
     </div>
   );
-}
+});
 
 /** A shared image in the chat. The bytes come from IndexedDB; the description
  *  is its alt text (and tooltip), so it is readable to screen readers too. */
 function AttachmentThumb({ a }: { a: TurnAttachment }) {
+  const { t: tr } = useI18n();
   const [src, setSrc] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
@@ -969,7 +977,7 @@ function AttachmentThumb({ a }: { a: TurnAttachment }) {
   if (missing) {
     return (
       <span className="rounded-md border border-dashed border-neutral-600 px-2 py-1 text-[11px] text-neutral-400" title={a.description}>
-        image not stored on this device — {a.description.slice(0, 60)}
+        {tr("chat.imageNotStoredOnThisDevice")} {a.description.slice(0, 60)}
       </span>
     );
   }

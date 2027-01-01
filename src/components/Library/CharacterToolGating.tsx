@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Per-character MCP tool gating UI. Lives inside CharacterEditor.
 //
 // Shows every tool from every enabled MCP server as a checkbox grouped
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export function CharacterToolGating({ characterId, characterName, registry }: Props) {
+  const { t: tr } = useI18n();
   // Re-render on registry changes (server added/removed/catalog refresh).
   const [registryVersion, setRegistryVersion] = useState(0);
   useEffect(
@@ -158,8 +160,7 @@ export function CharacterToolGating({ characterId, characterName, registry }: Pr
   if (allTools.length === 0 && allResources.length === 0) {
     return (
       <div className="text-[12px] text-neutral-500 italic px-2 py-3">
-        No MCP servers registered or no catalogs loaded yet. Add servers in
-        Settings → Tool servers, then refresh their catalogs.
+        {tr("permissions.noMcpServersRegisteredOrNo")}
       </div>
     );
   }
@@ -184,12 +185,12 @@ export function CharacterToolGating({ characterId, characterName, registry }: Pr
       <header className="flex items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-medium text-neutral-200">
-            Tools available to {characterName ?? "this character"}
+            {tr("permissions.toolsAvailableTo")} {characterName ?? tr("permissions.thisCharacter")}
           </h4>
           <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
             {gating.configured
-              ? "Custom allowlist — only checked tools reach the model."
-              : "Default: all tools from all enabled servers are available."}
+              ? tr("permissions.customAllowlistOnlyCheckedToolsReach")
+              : tr("permissions.defaultAllToolsFromAllEnabled")}
           </p>
         </div>
         {gating.configured && (
@@ -197,9 +198,9 @@ export function CharacterToolGating({ characterId, characterName, registry }: Pr
             type="button"
             onClick={resetToDefault}
             className="rounded border border-neutral-700 hover:border-neutral-500 px-2 py-0.5 text-[10px] text-neutral-300"
-            title="Drop the custom allowlist; the character gets all tools"
+            title={tr("permissions.dropTheCustomAllowlistTheCharacter")}
           >
-            reset to default
+            {tr("permissions.resetToDefault")}
           </button>
         )}
       </header>
@@ -233,7 +234,7 @@ export function CharacterToolGating({ characterId, characterName, registry }: Pr
                     disabled={allChecked && gating.configured}
                     className="rounded border border-neutral-700 hover:border-neutral-500 px-1.5 py-0.5 text-neutral-300 disabled:opacity-50"
                   >
-                    all
+                    {tr("permissions.all")}
                   </button>
                   <button
                     type="button"
@@ -241,7 +242,7 @@ export function CharacterToolGating({ characterId, characterName, registry }: Pr
                     disabled={noneChecked}
                     className="rounded border border-neutral-700 hover:border-neutral-500 px-1.5 py-0.5 text-neutral-300 disabled:opacity-50"
                   >
-                    none
+                    {tr("permissions.none")}
                   </button>
                 </div>
               </header>
@@ -286,14 +287,11 @@ export function CharacterToolGating({ characterId, characterName, registry }: Pr
         <div className="pt-3 border-t border-neutral-800 space-y-2">
           <div>
             <h4 className="text-sm font-medium text-neutral-200">
-              Resources for retrieval
+              {tr("permissions.resourcesForRetrieval")}
             </h4>
             <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
-              Opt in to MCP resources you want the retriever to pull
-              alongside character + world canon every turn. Default is
-              <em className="text-neutral-400"> none</em> — resources cost
-              network and explicit choice avoids unrelated worlds leaking
-              into the prompt.
+              {tr("permissions.optInToMcpResourcesYou")}
+              <em className="text-neutral-400"> {tr("permissions.none2")}</em> {tr("permissions.resourcesCostNetworkAndExplicitChoice")}
             </p>
           </div>
           <div className="space-y-2">
@@ -325,7 +323,7 @@ export function CharacterToolGating({ characterId, characterName, registry }: Pr
                     {group.items.filter((r) =>
                       enabledResourceSet.has(r.qualifiedName)
                     ).length}{" "}
-                    / {group.items.length} enabled
+                    / {group.items.length} {tr("permissions.enabled")}
                   </span>
                 </header>
                 <ul className="space-y-0.5 max-h-56 overflow-y-auto">

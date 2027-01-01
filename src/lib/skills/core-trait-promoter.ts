@@ -8,7 +8,7 @@
 // Also handles the inverse: any core trait whose success rate has dropped
 // below the demotion threshold gets de-crystallized back to active.
 
-import type { YantrikClient } from "../yantrikdb/client";
+import type { SkillStore } from "../memory/service";
 import { logSkillTransition } from "../instrumentation/skill-transition-log";
 import { readOutcomesPreferringSubstrate } from "./outcome-mirror";
 import {
@@ -79,7 +79,7 @@ export interface PromotionRunResult {
 
 export class CoreTraitPromoter {
   constructor(
-    private client: YantrikClient,
+    private client: Pick<SkillStore, "skillGet" | "skillList">,
     private verifier: CoreTraitVerifier
   ) {}
 

@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Settings → Visuals. Two independent, optional things:
 //  • Ambient mood — a faint wash from the scene's time of day and mood. Free.
 //  • Generated images — portraits and location backdrops from a backend the
@@ -22,6 +23,7 @@ export function VisualsSection({
   value: ImagesConfig | undefined;
   onChange: (next: ImagesConfig) => void;
 }) {
+  const { t: tr } = useI18n();
   const cfg: ImagesConfig = value ?? {};
   const backend = cfg.backend ?? EMPTY_BACKEND;
   const [test, setTest] = useState<{ state: "idle" | "running" | "ok" | "error"; msg?: string; url?: string }>({ state: "idle" });
@@ -32,7 +34,7 @@ export function VisualsSection({
 
   async function runTest(): Promise<void> {
     if (!backend.base_url) {
-      setTest({ state: "error", msg: "Enter the backend URL first." });
+      setTest({ state: "error", msg: tr("visualsSection.enterTheBackendUrlFirst") });
       return;
     }
     setTest({ state: "running" });
@@ -43,7 +45,7 @@ export function VisualsSection({
         width: 256,
         height: 256,
       });
-      setTest({ state: "ok", url, msg: `worked — ${((performance.now() - t0) / 1000).toFixed(1)} s` });
+      setTest({ state: "ok", url, msg: tr("visualsSection.backendTestTime", { seconds: ((performance.now() - t0) / 1000).toFixed(1) }) });
     } catch (e) {
       setTest({ state: "error", msg: e instanceof Error ? e.message : String(e) });
     }
@@ -55,7 +57,7 @@ export function VisualsSection({
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-neutral-200 mb-2">Visuals</h3>
+      <h3 className="text-sm font-semibold text-neutral-200 mb-2">{tr("visualsSection.visuals")}</h3>
       <div className="border border-neutral-800 rounded-md p-3 bg-neutral-950 space-y-3">
         <label className="flex items-start gap-2 cursor-pointer">
           <input
@@ -65,10 +67,9 @@ export function VisualsSection({
             onChange={(e) => set({ ambient: e.target.checked })}
           />
           <span className="text-[12px] text-neutral-300 leading-relaxed">
-            Ambient mood
+            {tr("visualsSection.ambientMood")}
             <span className="block text-[11px] text-neutral-500">
-              A faint wash over the interface that follows the scene's time of day and mood. No model or
-              backend needed; it uses the scene board.
+              {tr("visualsSection.aFaintWashOverTheInterface")}
             </span>
           </span>
         </label>
@@ -81,10 +82,9 @@ export function VisualsSection({
             onChange={(e) => set({ generate: e.target.checked })}
           />
           <span className="text-[12px] text-neutral-300 leading-relaxed">
-            Generated images
+            {tr("visualsSection.generatedImages")}
             <span className="block text-[11px] text-neutral-500">
-              Character portraits (once per character) and a backdrop for each location. Off by default.
-              Needs an image backend you run or pay for.
+              {tr("visualsSection.characterPortraitsOncePerCharacterAnd")}
             </span>
           </span>
         </label>
@@ -92,29 +92,26 @@ export function VisualsSection({
         {cfg.generate && (
           <div className="space-y-2 pl-6">
             <p className="text-[11px] text-neutral-500 leading-relaxed">
-              Prompts are built from the character card and the scene board only — never from what you type.
-              They are sent to the backend below (through the Chronicler server), so a cloud backend sees your
-              character descriptions and scene locations. Images are cached in this browser, so each one is
-              generated once.
+              {tr("visualsSection.promptsAreBuiltFromTheCharacter")}
             </p>
             <div className="grid grid-cols-2 gap-2">
               <label className={label}>
-                Backend type
+                {tr("visualsSection.backendType")}
                 <select
                   className={input}
                   value={backend.kind}
                   onChange={(e) => setBackend({ kind: e.target.value as ImageBackendConfig["kind"] })}
                 >
-                  <option value="openai">OpenAI-style (/images/generations)</option>
+                  <option value="openai">{tr("visualsSection.openaiStyleImagesGenerations")}</option>
                   <option value="a1111">AUTOMATIC1111 (/sdapi/v1/txt2img)</option>
                 </select>
               </label>
               <label className={label}>
-                Model / checkpoint (optional)
+                {tr("visualsSection.modelCheckpointOptional")}
                 <input className={input} value={backend.model ?? ""} onChange={(e) => setBackend({ model: e.target.value })} />
               </label>
               <label className={`${label} col-span-2`}>
-                Base URL
+                {tr("visualsSection.baseUrl")}
                 <input
                   className={input}
                   value={backend.base_url}
@@ -123,7 +120,7 @@ export function VisualsSection({
                 />
               </label>
               <label className={`${label} col-span-2`}>
-                API key (if the backend needs one)
+                {tr("visualsSection.apiKeyIfTheBackendNeeds")}
                 <input
                   className={input}
                   type="password"
@@ -133,15 +130,15 @@ export function VisualsSection({
                 />
               </label>
               <label className={label}>
-                Portrait size
+                {tr("visualsSection.portraitSize")}
                 <input className={input} value={backend.portrait_size ?? ""} placeholder={DEFAULT_PORTRAIT_SIZE} onChange={(e) => setBackend({ portrait_size: e.target.value })} />
               </label>
               <label className={label}>
-                Backdrop size
+                {tr("visualsSection.backdropSize")}
                 <input className={input} value={backend.backdrop_size ?? ""} placeholder={DEFAULT_BACKDROP_SIZE} onChange={(e) => setBackend({ backdrop_size: e.target.value })} />
               </label>
               <label className={`${label} col-span-2`}>
-                Style (added to every prompt)
+                {tr("visualsSection.styleAddedToEveryPrompt")}
                 <input className={input} value={cfg.style ?? ""} placeholder={DEFAULT_STYLE} onChange={(e) => set({ style: e.target.value })} />
               </label>
             </div>
@@ -153,7 +150,7 @@ export function VisualsSection({
                 disabled={test.state === "running"}
                 className="rounded-md border border-neutral-700 hover:border-emerald-500/60 px-3 py-1 text-xs text-neutral-200 disabled:opacity-50"
               >
-                {test.state === "running" ? "Testing…" : "Test backend"}
+                {test.state === "running" ? tr("visualsSection.testing") : tr("visualsSection.testBackend")}
               </button>
               <button
                 type="button"
@@ -163,10 +160,10 @@ export function VisualsSection({
                 }}
                 className="rounded-md border border-neutral-700 hover:border-neutral-500 px-3 py-1 text-xs text-neutral-400"
               >
-                {cleared ? "Cache cleared" : "Clear image cache"}
+                {cleared ? tr("visualsSection.cacheCleared") : tr("visualsSection.clearImageCache")}
               </button>
               {test.state === "ok" && test.url && (
-                <img src={test.url} alt="Test result" className="h-10 w-10 rounded object-cover border border-neutral-700" />
+                <img src={test.url} alt={tr("visualsSection.testResult")} className="h-10 w-10 rounded object-cover border border-neutral-700" />
               )}
               {test.msg && (
                 <span className={`text-[11px] ${test.state === "error" ? "text-rose-300" : "text-emerald-300"}`}>{test.msg}</span>

@@ -1,3 +1,4 @@
+import { useI18n, type MessageKey } from "../../lib/i18n";
 import type { PromptCapture, TokenUsage } from "../../lib/orchestrator/types";
 
 interface Props {
@@ -6,16 +7,17 @@ interface Props {
 }
 
 export function PromptInspector({ capture, onClose }: Props) {
+  const { t: tr, locale } = useI18n();
   if (!capture) {
     return (
       <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
         <div className="bg-neutral-900 border border-neutral-800 rounded-lg w-[640px] max-h-[80vh] p-6">
           <header className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-semibold">Prompt inspector</h2>
-            <button onClick={onClose} className="text-neutral-400 hover:text-neutral-100 text-sm">close</button>
+            <h2 className="text-base font-semibold">{tr("prompt.promptInspector")}</h2>
+            <button onClick={onClose} className="text-neutral-400 hover:text-neutral-100 text-sm">{tr("common.close")}</button>
           </header>
           <p className="text-sm text-neutral-400 italic">
-            No prompt captured yet — send a turn first.
+            {tr("prompt.noPromptCapturedYetSendA")}
           </p>
         </div>
       </div>
@@ -27,14 +29,13 @@ export function PromptInspector({ capture, onClose }: Props) {
       <div className="bg-neutral-900 border border-neutral-800 rounded-lg w-[860px] max-h-[88vh] flex flex-col">
         <header className="px-5 py-3 border-b border-neutral-800 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold">Prompt inspector</h2>
+            <h2 className="text-base font-semibold">{tr("prompt.promptInspector")}</h2>
             <p className="text-[11px] text-neutral-500 mt-0.5 font-mono">
-              model={capture.model} · ~{capture.token_estimate.total} tokens ·
-              captured {new Date(capture.captured_at).toLocaleTimeString()}
+              {tr("prompt.model")}{capture.model} · ~{capture.token_estimate.total} {tr("prompt.tokensCaptured")} {new Date(capture.captured_at).toLocaleTimeString(locale)}
             </p>
           </div>
           <button onClick={onClose} className="text-neutral-400 hover:text-neutral-100 text-sm">
-            close
+            {tr("common.close")}
           </button>
         </header>
         {capture.breakdown && capture.budget && (
@@ -48,10 +49,10 @@ export function PromptInspector({ capture, onClose }: Props) {
           <section>
             <div className="flex items-baseline justify-between mb-1">
               <h3 className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
-                system
+                {tr("prompt.system")}
               </h3>
               <span className="text-[10px] text-neutral-600">
-                ~{capture.token_estimate.system} tokens
+                ~{capture.token_estimate.system} {tr("prompt.tokens")}
               </span>
             </div>
             <pre className="whitespace-pre-wrap bg-neutral-950 border border-neutral-800 rounded p-3 text-neutral-300 max-h-[40vh] overflow-y-auto">
@@ -61,10 +62,10 @@ export function PromptInspector({ capture, onClose }: Props) {
           <section>
             <div className="flex items-baseline justify-between mb-1">
               <h3 className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
-                messages
+                {tr("prompt.messages")}
               </h3>
               <span className="text-[10px] text-neutral-600">
-                ~{capture.token_estimate.messages} tokens · {capture.messages.length} messages
+                ~{capture.token_estimate.messages} {tr("prompt.tokens2")} {capture.messages.length} {tr("prompt.messages2")}
               </span>
             </div>
             <div className="space-y-1.5">
@@ -91,7 +92,7 @@ export function PromptInspector({ capture, onClose }: Props) {
           </section>
         </div>
         <footer className="px-5 py-2.5 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-500">
-          <span>what the LLM actually saw on the last turn</span>
+          <span>{tr("prompt.whatTheLlmActuallySawOn")}</span>
           <button
             onClick={() => {
               const text = JSON.stringify(capture, null, 2);
@@ -99,7 +100,7 @@ export function PromptInspector({ capture, onClose }: Props) {
             }}
             className="text-neutral-400 hover:text-neutral-100"
           >
-            copy as JSON
+            {tr("prompt.copyAsJson")}
           </button>
         </footer>
       </div>
@@ -118,31 +119,31 @@ export function PromptInspector({ capture, onClose }: Props) {
 // lorebook framing) is rendered as a final "overhead" segment in neutral.
 const SECTION_META: Array<{
   key: keyof Pick<TokenUsage, "canon" | "scene" | "heuristic" | "graph">;
-  label: string;
+  label: MessageKey;
   bgClass: string;
   textClass: string;
 }> = [
   {
     key: "canon",
-    label: "canon",
+    label: "prompt.canon",
     bgClass: "bg-emerald-600",
     textClass: "text-emerald-300",
   },
   {
     key: "scene",
-    label: "scene",
+    label: "app.scene",
     bgClass: "bg-slate-500",
     textClass: "text-slate-300",
   },
   {
     key: "heuristic",
-    label: "drafts",
+    label: "prompt.drafts",
     bgClass: "bg-amber-600",
     textClass: "text-amber-300",
   },
   {
     key: "graph",
-    label: "graph",
+    label: "prompt.graph",
     bgClass: "bg-violet-600",
     textClass: "text-violet-300",
   },
@@ -157,6 +158,7 @@ function BudgetBar({
   budgetTotal: number;
   truncated: Array<"canon" | "scene" | "heuristic" | "graph">;
 }) {
+  const { t: tr } = useI18n();
   const usedComposed =
     breakdown.canon +
     breakdown.scene +
@@ -172,22 +174,22 @@ function BudgetBar({
   return (
     <div className="px-5 py-2.5 border-b border-neutral-800 bg-neutral-950/60">
       <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-neutral-500 mb-1.5">
-        <span>retrieval budget</span>
+        <span>{tr("prompt.retrievalBudget")}</span>
         <span className="font-mono normal-case tracking-normal text-neutral-400">
-          {usedComposed} / {budgetTotal} tokens
+          {usedComposed} / {budgetTotal} {tr("prompt.tokens")}
           {truncated.length > 0 && (
             <span
               className="ml-2 text-amber-400"
-              title={`Truncated: ${truncated.join(", ")} — some items didn't fit`}
+              title={tr("prompt.truncatedSomeItemsDidntFit", { sections: truncated.join(", ") })}
             >
-              ⚠ {truncated.length} truncated
+              ⚠ {truncated.length} {tr("prompt.truncated")}
             </span>
           )}
         </span>
       </div>
       <div
         className="h-2 w-full rounded-sm overflow-hidden flex bg-neutral-900 border border-neutral-800"
-        title={`${usedComposed} of ${budgetTotal} tokens used by composed sections`}
+        title={tr("prompt.ofTokensUsedByComposedSections", { used: usedComposed, budget: budgetTotal })}
       >
         {SECTION_META.map((sec) => {
           const used = breakdown[sec.key];
@@ -198,7 +200,7 @@ function BudgetBar({
               key={sec.key}
               className={sec.bgClass}
               style={{ width: `${pct}%` }}
-              title={`${sec.label}: ${used} tokens (${Math.round(pct)}% of budget)`}
+              title={tr("prompt.tokensOfBudget", { label: tr(sec.label), used, percent: Math.round(pct) })}
             />
           );
         })}
@@ -206,7 +208,7 @@ function BudgetBar({
           <div
             className="bg-neutral-800/40"
             style={{ width: `${(headroom / budgetTotal) * 100}%` }}
-            title={`${headroom} tokens unused`}
+            title={tr("prompt.tokensUnused", { count: headroom })}
           />
         )}
       </div>
@@ -221,12 +223,12 @@ function BudgetBar({
             >
               <span className={`w-2 h-2 rounded-sm ${sec.bgClass}`} />
               <span className="font-mono">
-                {sec.label} {used}
+                {tr(sec.label)} {used}
               </span>
               {isTruncated && (
                 <span
                   className="text-amber-400 font-mono"
-                  title={`${sec.label} hit its budget cap — some items were dropped`}
+                  title={tr("prompt.hitItsBudgetCapSomeItems", { label: tr(sec.label) })}
                 >
                   ⚠
                 </span>
@@ -237,7 +239,7 @@ function BudgetBar({
         {headroom > 0 && (
           <span className="flex items-center gap-1 text-neutral-500">
             <span className="w-2 h-2 rounded-sm bg-neutral-800 border border-neutral-700" />
-            <span className="font-mono">free {headroom}</span>
+            <span className="font-mono">{tr("prompt.free")} {headroom}</span>
           </span>
         )}
       </div>

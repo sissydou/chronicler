@@ -1,18 +1,13 @@
 // Post-turn write path. Takes a WriteClassification (from an Extractor) and
-// writes to YantrikDB with the right tier + metadata.
+// writes to the configured memory service with the right tier + metadata.
 //
 // Extraction itself lives in extract.ts. Default extractor is regex-based for
 // tests and in-memory development; real deployments use HybridExtractor
 // (regex + LLM) so heuristic extraction is actually smart.
 
-import {
-  YantrikClient,
-  rememberAsReflex,
-  rememberAsHeuristic,
-  rememberAsCanon,
-} from "../yantrikdb/client";
-import type { ChatTurn } from "./types";
-import type { Character } from "./types";
+import type { MemoryService } from "../memory/service";
+import { rememberAsReflex, rememberAsHeuristic, rememberAsCanon } from "../memory/policy";
+import type { ChatTurn, Character } from "./types";
 import type { Extractor, ExtractionResult } from "./extract";
 import { RegexExtractor } from "./extract";
 
@@ -30,7 +25,7 @@ export interface WriteInput {
 }
 
 export async function writeTurn(
-  client: YantrikClient,
+  client: Pick<MemoryService, "rememberBatch">,
   input: WriteInput
 ): Promise<{ reflex_rids: string[]; heuristic_rids: string[]; canon_rids: string[] }> {
   const extractor = input.extractor ?? new RegexExtractor();
@@ -86,7 +81,7 @@ export async function classifyTurn(input: WriteInput): Promise<ExtractionResult>
  *  orchestrator actually uses it in generation. Phase 1 records reinforcement
  *  count + last_reinforced_at; Phase 2 uses this to drive auto-promotion. */
 export async function reinforce(
-  client: YantrikClient,
+  client: Pick<MemoryService, "updateImportance">,
   rid: string,
   currentMetadata: { reinforcement_count?: number; importance?: number }
 ): Promise<void> {

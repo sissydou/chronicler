@@ -3,10 +3,12 @@
 
 import { useEffect, useState } from "react";
 import { fetchServerVersion, isUpdateAvailable } from "../../lib/ui/update-check";
+import { useI18n } from "../../lib/i18n";
 
 const RECHECK_MS = 5 * 60_000;
 
 export function UpdateBar() {
+  const { t } = useI18n();
   const [server, setServer] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -25,15 +27,15 @@ export function UpdateBar() {
   return (
     <div role="alert" className="px-6 py-2 bg-sky-900/50 border-b border-sky-700/70 text-sky-100 text-xs flex items-center justify-between gap-4">
       <span>
-        <strong className="font-semibold">Chronicler was updated</strong> — the server is now v{server}, but this page is still v{__APP_VERSION__}.
-        Reload to use the new version. Your chats are saved.
+        <strong className="font-semibold">{t("notice.updatedTitle")}</strong>{" "}
+        {t("notice.updatedBody", { server: server ?? "", current: __APP_VERSION__ })}
       </span>
       <button
         type="button"
         onClick={() => window.location.reload()}
         className="shrink-0 rounded border border-sky-500/60 px-2.5 py-1 font-medium text-sky-50 hover:bg-sky-800/60"
       >
-        reload
+        {t("common.reload")}
       </button>
     </div>
   );

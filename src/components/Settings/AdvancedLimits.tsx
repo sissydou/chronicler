@@ -1,3 +1,4 @@
+import { useI18n, type MessageKey } from "../../lib/i18n";
 // Settings → Advanced: every tunable limit (lib/limits.ts) in one place.
 // Nothing here is required — each field shows its default and an empty field uses it.
 
@@ -5,9 +6,17 @@ import { useEffect, useState } from "react";
 import type { ChroniclerConfig } from "../../lib/config";
 import { LIMITS, LIMIT_GROUPS, limitDef, sanitizeLimit, type LimitDef, type LimitKey } from "../../lib/limits";
 
-const UNIT: Record<LimitDef["unit"], string> = { tokens: "tokens", seconds: "s", ms: "ms", share: "of budget", count: "×" };
+const UNIT = { tokens: "tokens", seconds: "s", ms: "ms", count: "×" };
+const GROUP_KEYS: Record<LimitDef["group"], MessageKey> = {
+  Replies: "advancedLimits.replies",
+  "Prompt budget": "advancedLimits.promptBudget",
+  "Background tasks": "advancedLimits.backgroundTasks",
+  Timeouts: "advancedLimits.timeouts",
+  Scheduling: "advancedLimits.scheduling",
+};
 
 function LimitField({ def, value, onCommit }: { def: LimitDef; value: number | undefined; onCommit: (v: number | undefined) => void }) {
+  const { t: tr, localize } = useI18n();
   const [text, setText] = useState(value === undefined ? "" : String(value));
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => setText(value === undefined ? "" : String(value)), [value]);
@@ -33,9 +42,9 @@ function LimitField({ def, value, onCommit }: { def: LimitDef; value: number | u
     const s = sanitizeLimit(def.key, text);
     if (s === undefined) {
       setText(value === undefined ? "" : String(value));
-      return setNote("Not a number — kept the previous value.");
+      return setNote(tr("advancedLimits.notANumberKeptThePrevious"));
     }
-    setNote(Number(text) !== s ? `Adjusted to ${s} (allowed ${def.min}–${def.max}).` : null);
+    setNote(Number(text) !== s ? tr("advancedLimits.limitAdjusted", { value: s, min: def.min, max: def.max }) : null);
     setText(String(s));
     onCommit(s);
   }
@@ -43,8 +52,8 @@ function LimitField({ def, value, onCommit }: { def: LimitDef; value: number | u
   return (
     <div className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-0.5 py-1.5 border-b border-neutral-900 last:border-0">
       <div>
-        <div className="text-xs text-neutral-200">{def.label}</div>
-        <div className="text-[11px] leading-relaxed text-neutral-500">{def.help}</div>
+        <div className="text-xs text-neutral-200">{localize(`limits.${def.key}.label`, def.label)}</div>
+        <div className="text-[11px] leading-relaxed text-neutral-500">{localize(`limits.${def.key}.help`, def.help)}</div>
         {note && <div className="text-[11px] text-amber-300">{note}</div>}
       </div>
       <div className="flex items-center gap-1.5 pt-0.5">
@@ -56,7 +65,7 @@ function LimitField({ def, value, onCommit }: { def: LimitDef; value: number | u
           max={def.max}
           value={text}
           placeholder={String(def.default)}
-          aria-label={def.label}
+          aria-label={localize(`limits.${def.key}.label`, def.label)}
           onChange={(e) => onType(e.currentTarget.value)}
           onBlur={tidy}
           onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
@@ -64,7 +73,7 @@ function LimitField({ def, value, onCommit }: { def: LimitDef; value: number | u
             value === undefined ? "border-neutral-800" : "border-emerald-700"
           }`}
         />
-        <span className="w-14 text-[10px] text-neutral-500">{UNIT[def.unit]}</span>
+        <span className="w-14 text-[10px] text-neutral-500">{def.unit === "share" ? tr("advancedLimits.ofBudget") : UNIT[def.unit]}</span>
         <button
           type="button"
           onClick={() => {
@@ -72,10 +81,10 @@ function LimitField({ def, value, onCommit }: { def: LimitDef; value: number | u
             onCommit(undefined);
           }}
           disabled={value === undefined}
-          title="Use the default"
+          title={tr("advancedLimits.useTheDefault")}
           className="text-[10px] text-neutral-500 hover:text-neutral-200 disabled:opacity-30"
         >
-          reset
+          {tr("common.reset")}
         </button>
       </div>
     </div>
@@ -83,6 +92,7 @@ function LimitField({ def, value, onCommit }: { def: LimitDef; value: number | u
 }
 
 export function AdvancedLimits({ value, onChange }: { value: ChroniclerConfig; onChange: (cfg: ChroniclerConfig) => void }) {
+  const { t: tr } = useI18n();
   const overrides = value.limits ?? {};
   const changed = Object.keys(overrides).filter((k) => limitDef(k as LimitKey)).length;
 
@@ -97,13 +107,12 @@ export function AdvancedLimits({ value, onChange }: { value: ChroniclerConfig; o
     <div>
       <details className="border border-neutral-800 rounded-md bg-neutral-950">
         <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-neutral-200 hover:text-white">
-          Advanced — limits {changed > 0 && <span className="ml-2 text-[11px] font-normal text-emerald-400">{changed} changed</span>}
+          {tr("advancedLimits.advancedLimits")} {changed > 0 && <span className="ml-2 text-[11px] font-normal text-emerald-400">{changed} {tr("advancedLimits.changed")}</span>}
         </summary>
         <div className="px-3 pb-3">
           <p className="text-[11px] leading-relaxed text-neutral-500 pb-2">
-            Every number Chronicler uses to cap a model call, size the prompt, wait for a model or schedule background work is listed here, with its default.
-            Leave a field empty to use the default. The reply length and context window of a particular model are set on that provider, under
-            <em> sampling &amp; limits</em>.
+            {tr("advancedLimits.everyNumberChroniclerUsesToCap")}
+            <em> {tr("advancedLimits.samplingLimits")}</em>{tr("advancedLimits.separator")}
           </p>
           {LIMIT_GROUPS.map((group) => {
             const rows = LIMITS.filter((l) => l.group === group);
@@ -111,13 +120,13 @@ export function AdvancedLimits({ value, onChange }: { value: ChroniclerConfig; o
             return group === "Background tasks" ? (
               <details key={group} className="mt-2">
                 <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-neutral-400 hover:text-neutral-200">
-                  {group} — most tokens each call may write ({rows.length})
+                  {tr(GROUP_KEYS[group])} {tr("advancedLimits.mostTokensEachCallMayWrite", { count: rows.length })}
                 </summary>
                 <div className="mt-1">{body}</div>
               </details>
             ) : (
               <div key={group} className="mt-2">
-                <h4 className="text-[11px] uppercase tracking-wider text-neutral-400 pb-0.5">{group}</h4>
+                <h4 className="text-[11px] uppercase tracking-wider text-neutral-400 pb-0.5">{tr(GROUP_KEYS[group])}</h4>
                 {body}
               </div>
             );
@@ -129,7 +138,7 @@ export function AdvancedLimits({ value, onChange }: { value: ChroniclerConfig; o
               disabled={changed === 0}
               className="text-[11px] rounded border border-neutral-700 px-2 py-0.5 text-neutral-300 hover:border-neutral-500 disabled:opacity-40"
             >
-              reset all to defaults
+              {tr("advancedLimits.resetAllToDefaults")}
             </button>
           </div>
         </div>

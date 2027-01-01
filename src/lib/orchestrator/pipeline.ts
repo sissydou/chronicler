@@ -1,21 +1,13 @@
-// Per-turn retrieval pipeline. Kicks off recalls + graph pulls + temporal
-// checks + conflict scan IN PARALLEL. Serial retrieval feels awful.
-// See Saga task #8.
+// Fetch tiered memories, triggers, conflicts, skills and opted-in resources
+// concurrently. The memory adapter handles backend-specific response formats.
 
 import { splitOoc } from "./ooc";
-import { YantrikClient, type RecallResult } from "../yantrikdb/client";
-import { ns } from "../yantrikdb/types";
+import type { MemoryReader, SurfacedSkill } from "../memory/service";
+import type { RecallResult } from "../memory/types";
+import { ns } from "../memory/types";
 import type { TurnRequest } from "./types";
 
-export interface SurfacedSkill {
-  skill_id: string;
-  body: string;
-  skill_type: string;
-  applies_to: string[];
-  score?: number;
-  uses?: number;
-  success_rate?: number;
-}
+export type { SurfacedSkill } from "../memory/service";
 
 export interface RetrievalResult {
   canon: RecallResult[];
@@ -34,7 +26,7 @@ export interface RetrievalResult {
 export interface RetrievalOpts {
   /** Opted-in MCP resources for this character (qualified
    *  "serverId::uri" form). When set, their contents fetch in parallel
-   *  with YantrikDB recalls and merge into canon-equivalent retrieval. */
+   *  with memory recalls and merge into canon-equivalent retrieval. */
   mcpEnabledResources?: string[];
   /** MCP server registry — required when mcpEnabledResources is set. */
   mcpRegistry?: import("../mcp/registry").McpServerRegistry;
@@ -71,7 +63,7 @@ export function buildRecallQuery(
  *  filtered by the `speaker` so a character can only see memories whose
  *  visible_to includes them (or is "*"). See scene.ts for the ACL model. */
 export async function retrieveForTurn(
-  client: YantrikClient,
+  client: MemoryReader,
   req: TurnRequest,
   opts: RetrievalOpts = {}
 ): Promise<RetrievalResult> {
@@ -112,7 +104,7 @@ export async function retrieveForTurn(
 
   // MCP resource fetch — third-party servers exposing URI-addressable
   // canon content (lore databases, sourcebook scrapers, etc). Fetched
-  // in parallel with YantrikDB recalls; merges into canon-equivalent
+  // in parallel with memory recalls; merges into canon-equivalent
   // retrieval. Empty when no resources are opted in.
   const mcpResourcesPromise =
     opts.mcpEnabledResources && opts.mcpEnabledResources.length > 0 && opts.mcpRegistry
@@ -121,7 +113,7 @@ export async function retrieveForTurn(
         )
       : Promise.resolve([]);
 
-  const [canonChar, worldRecalls, mcpResources, scene, heuristic, tempUp, _tempStale, conflicts, skills] =
+  const [canonChar, worldRecalls, mcpResources, scene, heuristic, triggers, conflicts, skills] =
     await Promise.all([
       // Canon memories for active character
       client.recall({
@@ -150,12 +142,8 @@ export async function retrieveForTurn(
         tier: "heuristic",
         top_k: 8,
       }),
-      // Temporal upcoming (scene hooks)
-      client.temporalUpcoming(charNs).catch(() => ({ result: "[]" })),
-      // Temporal stale (unresolved threads)
-      client.temporalStale(charNs).catch(() => ({ result: "[]" })),
-      // Conflicts pending for the character
-      client.conflictPending(charNs).catch(() => ({ result: "[]" })),
+      client.upcomingTriggers(charNs).catch(() => []),
+      client.pendingConflictCount(charNs).catch(() => 0),
       // Surfaced skills — query is the raw user message (never the anchored
       // recall query: a skill fires on what was just said), scoped to the
       // active character. Returns top 10; compose filters by derived state.
@@ -176,17 +164,9 @@ export async function retrieveForTurn(
     scene: scene.results,
     heuristic: heuristic.results,
     graph: [], // filled later by graph.depth from current turn entities (Phase 2)
-    temporal_triggers: extractTriggers(tempUp),
-    pending_conflicts: countConflicts(conflicts),
-    surfaced_skills: skills.map((s) => ({
-      skill_id: s.skill_id,
-      body: s.body,
-      skill_type: s.skill_type,
-      applies_to: s.applies_to,
-      score: s.score,
-      uses: s.uses,
-      success_rate: s.success_rate,
-    })),
+    temporal_triggers: triggers,
+    pending_conflicts: conflicts,
+    surfaced_skills: skills,
     latency_ms: Math.round(t1 - t0),
   };
 }
@@ -203,31 +183,4 @@ function mergeRankByScore(batches: RecallResult[][]): RecallResult[] {
     }
   }
   return flat.sort((a, b) => b.score - a.score);
-}
-
-function extractTriggers(tempRes: unknown): string[] {
-  try {
-    const r = tempRes as { result?: unknown };
-    const parsed =
-      typeof r.result === "string" ? JSON.parse(r.result) : tempRes;
-    if (Array.isArray(parsed)) return parsed.map((x) => String(x.text ?? x));
-    if (parsed?.triggers)
-      return parsed.triggers.map((x: { text?: string }) => x.text ?? "");
-    return [];
-  } catch {
-    return [];
-  }
-}
-
-function countConflicts(res: unknown): number {
-  try {
-    const r = res as { result?: unknown };
-    const parsed = typeof r.result === "string" ? JSON.parse(r.result) : res;
-    if (Array.isArray(parsed)) return parsed.length;
-    if (parsed?.conflicts) return parsed.conflicts.length;
-    if (parsed?.count) return parsed.count;
-    return 0;
-  } catch {
-    return 0;
-  }
 }

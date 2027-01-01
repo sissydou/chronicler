@@ -5,7 +5,7 @@
 // (YantrikDB strips metadata on read; structured fields must live in
 // the text body).
 
-import type { YantrikClient } from "../yantrikdb/client";
+import type { MemoryStore } from "../memory/service";
 import type { SelfModel, SelfModelHeader } from "./self-model-types";
 
 const NS = (character_id: string) => `self:${character_id}`;
@@ -45,13 +45,13 @@ function decodeBody(text: string): SelfModel | null {
  *  delete old rows — preferences substrate skips legacy rows the same
  *  way. To keep the namespace lean, we forget the previous row first. */
 export async function writeSelfModel(
-  client: YantrikClient,
+  client: MemoryStore,
   model: SelfModel
 ): Promise<string> {
   const existing = await loadSelfModel(client, model.header.character_id);
-  if (existing && (existing as SelfModel & { rid?: string }).rid) {
+  if (existing?.rid) {
     await client
-      .forget((existing as SelfModel & { rid?: string }).rid!)
+      .forget(existing.rid)
       .catch(() => undefined);
   }
   const namespace = NS(model.header.character_id);
@@ -76,7 +76,7 @@ export async function writeSelfModel(
  *  none or only legacy/malformed rows). Returns the rid alongside so the
  *  caller can forget the row on replace. */
 export async function loadSelfModel(
-  client: YantrikClient,
+  client: Pick<MemoryStore, "listMemoriesInNamespace">,
   character_id: string
 ): Promise<(SelfModel & { rid: string }) | null> {
   const rows = await client.listMemoriesInNamespace(NS(character_id), 50);

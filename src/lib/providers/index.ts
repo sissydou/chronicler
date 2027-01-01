@@ -13,6 +13,7 @@ import { limit, limitOverride } from "../limits";
 import { providerHttpError } from "./errors";
 import { compatKey, describeCompat, getCompat, sendAdaptive, type Compat } from "./compat";
 import { emptyReplyMessage, guessThinkingStyle, ollamaThinkOff, openAiThinkingFields, type ThinkingStyle } from "./thinking";
+import { goChatHeaders, isOpenCodeGo, normalizeOpenCodeGoBase } from "./opencode-go";
 
 export interface ChatMessage {
   role: "user" | "assistant" | "system" | "tool";
@@ -66,6 +67,8 @@ export interface ChatRequest {
   model: string;
   system: string;
   messages: ChatMessage[];
+  /** Conversation metadata for routing, never part of the prompt. */
+  session_id?: string;
   max_tokens?: number;
   temperature?: number;
   sampling?: SamplingOptions;
@@ -324,9 +327,12 @@ export class OpenAICompatProvider implements LlmProvider {
     private apiKey: string,
     private label = "openai-compat",
     private disableThinking = false,
-    private thinkingStyle?: ThinkingStyle
+    private thinkingStyle?: ThinkingStyle,
+    /** Background tasks can share the active chat's session without rebuilding the provider. */
+    private currentSession?: () => string | null
   ) {
     this.name = label;
+    this.baseUrl = normalizeOpenCodeGoBase(baseUrl);
   }
 
   private compatKeyFor = (model: string) => compatKey("openai", this.baseUrl, model);
@@ -349,7 +355,8 @@ export class OpenAICompatProvider implements LlmProvider {
       return base;
     });
     return {
-      model: req.model,
+      // Also accept an id copied from the OpenCode CLI's provider/model picker.
+      model: isOpenCodeGo(this.baseUrl) ? req.model.trim().replace(/^opencode-go\//, "") : req.model,
       messages: [
         { role: "system" as const, content: req.system },
         ...messages,
@@ -384,19 +391,24 @@ export class OpenAICompatProvider implements LlmProvider {
 
   /** POST to /chat/completions, learning (and remembering) what this model refuses. */
   private async send(req: ChatRequest, streaming: boolean): Promise<Response> {
+    // Capture the session once, including across adaptive retries and chat switches.
+    const headers = this.buildHeaders(req);
     const { res } = await sendAdaptive({
       key: this.compatKeyFor(req.model),
       kind: "openai",
       build: (c) => this.buildBody(req, streaming, c),
-      post: (body) => proxyFetch({ signal: req.signal, target_url: `${this.baseUrl}/chat/completions`, headers: this.buildHeaders(), body }),
+      post: (body) => proxyFetch({ signal: req.signal, target_url: `${this.baseUrl}/chat/completions`, headers, body }),
     });
     return res;
   }
 
-  private buildHeaders(): Record<string, string> {
+  private buildHeaders(req: ChatRequest): Record<string, string> {
+    const go = isOpenCodeGo(this.baseUrl);
+    if (go && !this.apiKey.trim()) throw new Error("OpenCode Go requires an API key. Add it in Settings.");
     return {
       "content-type": "application/json",
       ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}),
+      ...(go ? goChatHeaders(req.session_id ?? this.currentSession?.()) : {}),
     };
   }
 
@@ -410,12 +422,13 @@ export class OpenAICompatProvider implements LlmProvider {
     // final answer in `reasoning` instead of `content` when the reasoning
     // budget consumes the whole output token cap (finish_reason="length").
     // Fall back to reasoning when content is empty so JSON-emitting
-    // verifiers don't silently get "".
+    // verifiers don't silently get "". Go's reasoning is separate from the
+    // visible reply and must never be surfaced as the character's dialogue.
     const msg = data?.choices?.[0]?.message ?? {};
     const content: string =
       (typeof msg.content === "string" && msg.content.length > 0)
         ? msg.content
-        : (typeof msg.reasoning === "string" ? msg.reasoning : "");
+        : (!isOpenCodeGo(this.baseUrl) && typeof msg.reasoning === "string" ? msg.reasoning : "");
     // Parse OpenAI-format tool_calls when present. Models that don't
     // emit tool calls omit the field; we leave it undefined so callers
     // can `if (resp.tool_calls?.length)` cleanly.

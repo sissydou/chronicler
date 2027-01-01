@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Character library — the homepage when no chat is active OR when the user
 // clicks the logo/home. Shows a grid of imported characters with avatars,
 // last-used timestamps, and a turn count across all sessions.
@@ -45,6 +46,7 @@ export function CharacterLibrary({
   onEditWorldLorebook,
   onDeleteWorld,
 }: Props) {
+  const { t: tr } = useI18n();
   const [q, setQ] = useState("");
 
   // Aggregate per-character session stats.
@@ -87,20 +89,20 @@ export function CharacterLibrary({
           <input
             value={q}
             onChange={(e) => setQ(e.currentTarget.value)}
-            placeholder="Search characters…"
+            placeholder={tr("library.searchCharacters")}
             className="w-64 bg-neutral-900 border border-neutral-800 rounded px-2.5 py-1 text-xs text-neutral-200 focus:outline-none focus:border-neutral-600"
           />
           {onStartStory && (
             <button
               onClick={onStartStory}
               className="text-xs rounded border border-neutral-700 hover:border-neutral-600 text-neutral-300 hover:text-neutral-100 px-3 py-1.5"
-              title="Start a freeform narrative session — narrator + memory, no fixed character"
+              title={tr("library.startAFreeformNarrativeSessionNarrator")}
             >
-              + new story
+              {tr("library.newStory")}
             </button>
           )}
           <label className="text-xs cursor-pointer text-white bg-emerald-700/80 hover:bg-emerald-600 rounded px-3 py-1.5 font-medium">
-            + import card
+            {tr("library.importCard")}
             <input
               type="file"
               accept=".png,.json"
@@ -116,7 +118,7 @@ export function CharacterLibrary({
             className="text-xs rounded border border-neutral-800 hover:border-neutral-700 text-neutral-400 hover:text-neutral-100 px-2.5 py-1"
             onClick={onOpenSettings}
           >
-            settings
+            {tr("common.settings")}
           </button>
         </div>
       </header>
@@ -150,8 +152,7 @@ export function CharacterLibrary({
         ) : (
           <>
             <p className="text-xs text-neutral-500 mb-4">
-              {filtered.length} of {characters.length} character
-              {characters.length === 1 ? "" : "s"} · click a card to open recent sessions
+              {tr("library.characterCount", { shown: filtered.length, total: characters.length })}
             </p>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {filtered.map((c) => {
@@ -201,6 +202,7 @@ function CharacterCard({
   onDelete?: () => void;
   onEdit?: () => void;
 }) {
+  const { t: tr, locale } = useI18n();
   const initials = character.name
     .split(/\s+/)
     .map((w) => w[0])
@@ -241,9 +243,9 @@ function CharacterCard({
             {(character.tags ?? []).includes("story") && (
               <span
                 className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-violet-700/60 text-violet-300"
-                title="Freeform story session \u2014 narrator-style"
+                title={tr("library.narratorSession")}
               >
-                story
+                {tr("library.story")}
               </span>
             )}
           </h3>
@@ -253,12 +255,12 @@ function CharacterCard({
           <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-600 font-mono">
             <span>
               {stats
-                ? `${stats.sessions} session${stats.sessions === 1 ? "" : "s"} · ${stats.turns} turns`
-                : "no sessions yet"}
+                ? tr("library.sessionStats", { sessions: stats.sessions, turns: stats.turns })
+                : tr("library.noSessionsYet")}
             </span>
             {stats && (
               <span title={stats.last_at}>
-                {new Date(stats.last_at).toLocaleDateString()}
+                {new Date(stats.last_at).toLocaleDateString(locale)}
               </span>
             )}
           </div>
@@ -271,9 +273,9 @@ function CharacterCard({
             onNewSession();
           }}
           className="text-[10px] rounded bg-emerald-700/80 hover:bg-emerald-600 text-white px-2 py-0.5 backdrop-blur"
-          title="start a new session with this character"
+          title={tr("library.startANewSessionWithThis")}
         >
-          + new chat
+          {tr("library.newChat")}
         </button>
         {onEdit && (
           <button
@@ -282,7 +284,7 @@ function CharacterCard({
               onEdit();
             }}
             className="text-[10px] rounded bg-neutral-900/80 hover:bg-neutral-700 text-neutral-200 px-1.5 py-0.5 backdrop-blur"
-            title="edit character"
+            title={tr("library.editCharacter")}
           >
             ✎
           </button>
@@ -291,11 +293,11 @@ function CharacterCard({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              if (confirm(`Remove ${character.name} from the library? Sessions are kept.`))
+              if (confirm(tr("library.removeFromTheLibrarySessionsAre", { name: character.name })))
                 onDelete();
             }}
             className="text-[10px] rounded bg-neutral-900/80 hover:bg-red-900 text-neutral-300 hover:text-red-100 px-1.5 py-0.5 backdrop-blur"
-            title="remove from library"
+            title={tr("library.removeFromLibrary")}
           >
             ✕
           </button>
@@ -323,6 +325,7 @@ function WorldsSection({
   onEditLorebook?: (id: string) => void;
   onDelete?: (id: string) => void;
 }) {
+  const { t: tr } = useI18n();
   const memberCount = (worldId: string) =>
     characters.filter((c) => (c.world_ids ?? []).includes(worldId)).length;
 
@@ -330,10 +333,9 @@ function WorldsSection({
     <section className="mb-8">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h2 className="text-sm font-semibold text-neutral-200">Worlds</h2>
+          <h2 className="text-sm font-semibold text-neutral-200">{tr("library.worlds")}</h2>
           <p className="text-[11px] text-neutral-500">
-            Shared lorebooks. Characters opt in; entries are unioned with
-            their private lorebook at scan time.
+            {tr("library.sharedLorebooksCharactersOptInEntries")}
           </p>
         </div>
         {onCreate && (
@@ -341,14 +343,13 @@ function WorldsSection({
             onClick={onCreate}
             className="text-[11px] rounded border border-neutral-700 hover:border-neutral-600 text-neutral-300 hover:text-neutral-100 px-2.5 py-1"
           >
-            + new world
+            {tr("library.newWorld")}
           </button>
         )}
       </div>
       {worlds.length === 0 ? (
         <p className="text-[11px] text-neutral-600 italic">
-          No worlds yet. Create one to share lorebook entries across multiple
-          characters.
+          {tr("library.noWorldsYetCreateOneTo")}
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
@@ -362,8 +363,7 @@ function WorldsSection({
                   {w.name}
                 </h3>
                 <span className="text-[10px] text-neutral-500 font-mono shrink-0">
-                  {memberCount(w.id)} char
-                  {memberCount(w.id) === 1 ? "" : "s"}
+                  {tr("library.memberCount", { count: memberCount(w.id) })}
                 </span>
               </div>
               {w.description && (
@@ -376,9 +376,9 @@ function WorldsSection({
                   <button
                     onClick={() => onEditLorebook(w.id)}
                     className="text-[11px] rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 px-2 py-0.5"
-                    title="Edit shared lorebook entries"
+                    title={tr("library.editSharedLorebookEntries")}
                   >
-                    lorebook
+                    {tr("library.lorebook")}
                   </button>
                 )}
                 {onEdit && (
@@ -386,7 +386,7 @@ function WorldsSection({
                     onClick={() => onEdit(w.id)}
                     className="text-[11px] rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 px-2 py-0.5"
                   >
-                    rename
+                    {tr("library.rename")}
                   </button>
                 )}
                 {onDelete && (
@@ -394,14 +394,14 @@ function WorldsSection({
                     onClick={() => {
                       if (
                         confirm(
-                          `Delete world "${w.name}"? Characters stay; their world assignment is removed.`
+                          tr("library.deleteWorldCharactersStayTheirWorld", { name: w.name })
                         )
                       )
                         onDelete(w.id);
                     }}
                     className="text-[11px] rounded bg-neutral-800 hover:bg-red-900 text-neutral-400 hover:text-red-200 px-2 py-0.5 ml-auto"
                   >
-                    delete
+                    {tr("common.delete")}
                   </button>
                 )}
               </div>
@@ -424,6 +424,7 @@ function DemosSection({
   characters: Character[];
   onPick: (key: DemoKey) => void;
 }) {
+  const { t: tr, localize } = useI18n();
   // Demo character ids embed shortHash(rawCardJson); to detect "is this
   // demo already in the library?" we check name-prefix matches since
   // the demos are short enough that names are unique among them.
@@ -439,11 +440,10 @@ function DemosSection({
       <div className="flex items-center justify-between mb-3">
         <div>
           <h2 className="text-sm font-semibold text-neutral-200">
-            Try another demo
+            {tr("library.tryAnotherDemo")}
           </h2>
           <p className="text-[11px] text-neutral-500">
-            One per major roleplay style. Each is a real persistent character
-            — your sessions with them stick.
+            {tr("library.onePerMajorRoleplayStyleEach")}
           </p>
         </div>
       </div>
@@ -465,11 +465,11 @@ function DemosSection({
                   {d.label}
                 </span>
                 <span className="text-[9px] uppercase tracking-wider text-neutral-600 font-mono ml-auto">
-                  {d.recommended_preset.replace("_", " ")}
+                  {localize(`preset.${d.recommended_preset}.label`, d.recommended_preset.replace("_", " "))}
                 </span>
               </div>
               <p className="text-[11px] text-neutral-500 leading-snug">
-                {d.subtitle}
+                {localize(`demo.${d.key}.subtitle`, d.subtitle)}
               </p>
             </button>
           );
@@ -495,30 +495,30 @@ function EmptyShelf({
   onImport: () => void;
   onDemo: (key: DemoKey) => void;
 }) {
+  const { t: tr, localize } = useI18n();
   return (
     <div className="py-16">
       <div className="flex flex-col items-center text-center">
         <Logo size={48} showWordmark={false} />
         <h2 className="text-xl font-semibold text-neutral-100 mt-5">
-          No characters yet
+          {tr("library.noCharactersYet")}
         </h2>
         <p className="text-sm text-neutral-400 mt-2 max-w-sm">
-          Import a v2/v3 card (PNG or JSON) from chub.ai or anywhere, or pick
-          a demo below to smoke-test the loop.
+          {tr("library.importAV2V3CardPng")}
         </p>
         <div className="mt-5">
           <button
             onClick={onImport}
             className="rounded-md bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-sm font-medium"
           >
-            Import a character
+            {tr("library.importACharacter")}
           </button>
         </div>
       </div>
 
       <div className="mt-10 max-w-3xl mx-auto">
         <p className="text-[11px] uppercase tracking-wider text-neutral-500 font-semibold mb-3 text-center">
-          Demo characters — one per major roleplay style
+          {tr("library.demoCharactersOnePerMajorRoleplay")}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {DEMO_ORDER.filter((k) => k !== "mei").map((k) => {
@@ -538,11 +538,11 @@ function EmptyShelf({
                     {d.label}
                   </span>
                   <span className="text-[9px] uppercase tracking-wider text-neutral-600 font-mono ml-auto">
-                    {d.recommended_preset.replace("_", " ")}
+                    {localize(`preset.${d.recommended_preset}.label`, d.recommended_preset.replace("_", " "))}
                   </span>
                 </div>
                 <p className="text-[11px] text-neutral-500 leading-snug">
-                  {d.subtitle}
+                  {localize(`demo.${d.key}.subtitle`, d.subtitle)}
                 </p>
               </button>
             );

@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // The scene status board, shown above the chat: where and when the story is,
 // who is present, what is being pursued, what the player carries. The model
 // keeps it current; the player can correct it at any time — a correction is
@@ -54,6 +55,7 @@ const csv = (xs: string[]) => xs.join(", ");
 const split = (s: string) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 
 export function SceneHud({ state, onChange, onClear, tracking, updating, pacing, images, consequences }: Props) {
+  const { t: tr } = useI18n();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ location: "", time: "", mood: "", present: "", goals: "", inventory: "" });
@@ -108,12 +110,12 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
           onClick={toggle}
           aria-expanded={!collapsed}
           className="flex items-center gap-1.5 text-neutral-400 hover:text-neutral-100"
-          title={collapsed ? "Show the scene board" : "Hide the scene board"}
+          title={collapsed ? tr("sceneHud.showTheSceneBoard") : tr("sceneHud.hideTheSceneBoard")}
         >
           <span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
-          <span className="uppercase tracking-wider text-[10px] font-semibold">Scene board</span>
+          <span className="uppercase tracking-wider text-[10px] font-semibold">{tr("sceneHud.sceneBoard")}</span>
           {updating && (
-            <span className="text-emerald-400 animate-pulse" title="Updating…" aria-label="Updating">●</span>
+            <span className="text-emerald-400 animate-pulse" title={tr("sceneHud.updating")} aria-label={tr("sceneHud.updating2")}>●</span>
           )}
         </button>
         {collapsed && !empty && (
@@ -124,12 +126,12 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
         <span className="ml-auto flex items-center gap-2">
           {tracking !== "on" && (
             <span className="text-neutral-600">
-              {tracking === "off" ? "auto-update off" : "auto-update needs a model"}
+              {tracking === "off" ? tr("sceneHud.autoUpdateOff") : tr("sceneHud.autoUpdateNeedsAModel")}
             </span>
           )}
           {!editing && (
             <button type="button" onClick={startEdit} className="text-neutral-400 hover:text-neutral-100">
-              edit
+              {tr("common.edit")}
             </button>
           )}
         </span>
@@ -137,22 +139,22 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
 
       {!collapsed && !editing && consequences && consequences.deeds.length > 0 && (
         <div className="px-3 sm:px-6 pb-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="uppercase tracking-wider text-[10px] font-semibold text-neutral-500 mr-1">Consequences</span>
+          <span className="uppercase tracking-wider text-[10px] font-semibold text-neutral-500 mr-1">{tr("sceneHud.consequences")}</span>
           {consequences.deeds.map((d) => {
             const ago = Math.max(0, consequences.turn - d.turn);
             return (
               <span
                 key={d.id}
                 className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-neutral-200"
-                title={`${d.text}${d.witnesses.length ? ` — known to ${d.witnesses.join(", ")}` : ""}`}
+                title={`${d.text}${d.witnesses.length ? tr("sceneHud.witnesses", { names: d.witnesses.join(", ") }) : ""}`}
               >
                 <span aria-hidden="true" className="text-amber-400">⚑</span>
                 <span className="truncate max-w-[26ch]">{d.text}</span>
-                <span className="text-neutral-500">{ago}t</span>
+                <span className="text-neutral-500">{ago}{tr("sceneHud.t")}</span>
                 <button
                   type="button"
-                  aria-label="Dismiss — the world has moved on"
-                  title="Dismiss — treat as settled"
+                  aria-label={tr("sceneHud.dismissTheWorldHasMovedOn")}
+                  title={tr("sceneHud.dismissTreatAsSettled")}
                   onClick={() => consequences.onDismiss(d.id)}
                   className="text-neutral-500 hover:text-rose-300"
                 >
@@ -161,23 +163,23 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
               </span>
             );
           })}
-          {consequences.answered > 0 && <span className="text-neutral-600">· {consequences.answered} answered</span>}
+          {consequences.answered > 0 && <span className="text-neutral-600">· {consequences.answered} {tr("sceneHud.answered")}</span>}
         </div>
       )}
 
       {!collapsed && !editing && images && (
         <div className="px-3 sm:px-6 pb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
-          <span className="uppercase tracking-wider text-[10px] font-semibold">Images</span>
-          {images.busy && <span className="text-emerald-400 animate-pulse">drawing {images.busy}…</span>}
+          <span className="uppercase tracking-wider text-[10px] font-semibold">{tr("sceneHud.images")}</span>
+          {images.busy && <span className="text-emerald-400 animate-pulse">{tr("sceneHud.drawing")} {images.busy}…</span>}
           {!images.busy && images.error && (
             <span className="text-rose-300" title={images.error}>
-              image backend problem: {images.error.slice(0, 90)}
+              {tr("sceneHud.imageBackendProblem")} {images.error.slice(0, 90)}
             </span>
           )}
-          {!images.busy && !images.error && !state.location && <span>backdrop appears once the scene has a location</span>}
+          {!images.busy && !images.error && !state.location && <span>{tr("sceneHud.backdropAppearsOnceTheSceneHas")}</span>}
           {state.location && (
             <button type="button" onClick={images.onRedraw} disabled={!!images.busy} className="text-neutral-400 hover:text-neutral-100 disabled:opacity-40">
-              redraw backdrop
+              {tr("sceneHud.redrawBackdrop")}
             </button>
           )}
         </div>
@@ -186,26 +188,26 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
       {!collapsed && !editing && pacing && tracking === "on" && (
         <div className="px-3 sm:px-6 pb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
           <label className="flex items-center gap-1.5">
-            <span className="uppercase tracking-wider text-[10px] font-semibold">Pacing</span>
+            <span className="uppercase tracking-wider text-[10px] font-semibold">{tr("sceneHud.pacing")}</span>
             <select
               value={pacing.level}
               onChange={(e) => pacing.onChange(e.target.value as "off" | "gentle" | "lively")}
               className="rounded-md bg-neutral-900/70 border border-neutral-700 px-1.5 py-0.5 text-[11px] text-neutral-200"
-              title="When the scene stands still, the director can give the story a nudge"
+              title={tr("sceneHud.whenTheSceneStandsStillThe")}
             >
-              <option value="off">off</option>
-              <option value="gentle">gentle — after ~8 still turns</option>
-              <option value="lively">lively — after ~5 still turns</option>
+              <option value="off">{tr("sceneHud.off")}</option>
+              <option value="gentle">{tr("sceneHud.gentleAfter8StillTurns")}</option>
+              <option value="lively">{tr("sceneHud.livelyAfter5StillTurns")}</option>
             </select>
           </label>
           {pacing.level !== "off" && pacing.turnsUntil !== null && (
             <span>
               {pacing.turnsUntil === 0
-                ? "next turn may bring a twist"
-                : `twist possible in ~${pacing.turnsUntil} still turn${pacing.turnsUntil === 1 ? "" : "s"}`}
+                ? tr("sceneHud.nextTurnMayBringATwist")
+                : tr("sceneHud.twistPossibleInStillTurn", { count: pacing.turnsUntil })}
             </span>
           )}
-          {pacing.lastBeat && <span>· last nudge: {pacing.lastBeat}</span>}
+          {pacing.lastBeat && <span>{tr("sceneHud.lastNudge")} {pacing.lastBeat}</span>}
         </div>
       )}
 
@@ -214,19 +216,19 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
           {empty ? (
             <p className="text-[11px] text-neutral-500">
               {tracking === "on"
-                ? "Fills in as you play — location, time, who's present, objectives and what you're carrying. Edit any of it to correct the story."
+                ? tr("sceneHud.fillsInAsYouPlayLocation")
                 : tracking === "off"
-                ? "Empty. Turn on auto-update in Settings, or fill it in by hand."
-                : "Empty. Auto-update needs a real model provider (Settings); until then, fill it in by hand."}
+                ? tr("sceneHud.emptyTurnOnAutoUpdateIn")
+                : tr("sceneHud.emptyAutoUpdateNeedsAReal")}
             </p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
-              {state.location && <Chip icon="◉" label="Where" value={state.location} />}
-              {state.time && <Chip icon="◷" label="When" value={state.time} />}
-              {state.mood && <Chip icon="≈" label="Mood" value={state.mood} />}
-              {state.present.length > 0 && <Chip icon="◍" label="Present" value={csv(state.present)} />}
-              {state.goals.length > 0 && <Chip icon="◎" label="Objectives" value={state.goals.join(" · ")} />}
-              {state.inventory.length > 0 && <Chip icon="▣" label="Carrying" value={csv(state.inventory)} />}
+              {state.location && <Chip icon="◉" label={tr("sceneHud.where")} value={state.location} />}
+              {state.time && <Chip icon="◷" label={tr("sceneHud.when")} value={state.time} />}
+              {state.mood && <Chip icon="≈" label={tr("sceneHud.mood")} value={state.mood} />}
+              {state.present.length > 0 && <Chip icon="◍" label={tr("sceneHud.present")} value={csv(state.present)} />}
+              {state.goals.length > 0 && <Chip icon="◎" label={tr("sceneHud.objectives")} value={state.goals.join(" · ")} />}
+              {state.inventory.length > 0 && <Chip icon="▣" label={tr("sceneHud.carrying")} value={csv(state.inventory)} />}
             </div>
           )}
         </div>
@@ -235,35 +237,35 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
       {!collapsed && editing && (
         <div className="px-3 sm:px-6 pb-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
           <label className="text-[10px] uppercase tracking-wider text-neutral-500">
-            Location
-            <input className={field} value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder="e.g. The Salt Page" />
+            {tr("sceneHud.location")}
+            <input className={field} value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder={tr("sceneHud.eGTheSaltPage")} />
           </label>
           <label className="text-[10px] uppercase tracking-wider text-neutral-500">
-            Time
-            <input className={field} value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} placeholder="e.g. late evening" />
+            {tr("sceneHud.time")}
+            <input className={field} value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} placeholder={tr("sceneHud.eGLateEvening")} />
           </label>
           <label className="text-[10px] uppercase tracking-wider text-neutral-500">
-            Mood
-            <input className={field} value={draft.mood} onChange={(e) => setDraft({ ...draft, mood: e.target.value })} placeholder="e.g. quiet, wary" />
+            {tr("sceneHud.mood")}
+            <input className={field} value={draft.mood} onChange={(e) => setDraft({ ...draft, mood: e.target.value })} placeholder={tr("sceneHud.eGQuietWary")} />
           </label>
           <label className="text-[10px] uppercase tracking-wider text-neutral-500">
-            Present <span className="normal-case tracking-normal">(comma-separated)</span>
+            {tr("sceneHud.present")} <span className="normal-case tracking-normal">{tr("sceneHud.commaSeparated")}</span>
             <input className={field} value={draft.present} onChange={(e) => setDraft({ ...draft, present: e.target.value })} />
           </label>
           <label className="text-[10px] uppercase tracking-wider text-neutral-500">
-            Objectives
+            {tr("sceneHud.objectives")}
             <input className={field} value={draft.goals} onChange={(e) => setDraft({ ...draft, goals: e.target.value })} />
           </label>
           <label className="text-[10px] uppercase tracking-wider text-neutral-500">
-            Carrying
+            {tr("sceneHud.carrying")}
             <input className={field} value={draft.inventory} onChange={(e) => setDraft({ ...draft, inventory: e.target.value })} />
           </label>
           <div className="sm:col-span-3 flex items-center gap-2 pt-1">
             <button type="button" onClick={save} className="rounded-md bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 text-xs font-medium">
-              Save
+              {tr("sceneHud.save")}
             </button>
             <button type="button" onClick={() => setEditing(false)} className="rounded-md border border-neutral-700 text-neutral-300 px-3 py-1 text-xs">
-              Cancel
+              {tr("sceneHud.cancel")}
             </button>
             <button
               type="button"
@@ -273,7 +275,7 @@ export function SceneHud({ state, onChange, onClear, tracking, updating, pacing,
               }}
               className="ml-auto text-xs text-neutral-500 hover:text-rose-300"
             >
-              clear board
+              {tr("sceneHud.clearBoard")}
             </button>
           </div>
         </div>

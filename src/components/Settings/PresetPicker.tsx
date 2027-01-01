@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Header dropdown that picks a scene preset. The active preset's resolved
 // sampling tuple flows into the orchestrator's per-turn config; advanced
 // per-provider sliders in Settings still reflect / override the resolved
@@ -40,6 +41,7 @@ export function PresetPicker({
   onSelect,
   onReapply,
 }: Props) {
+  const { t: tr, localize } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -62,6 +64,7 @@ export function PresetPicker({
 
   const activeId: PresetId = presetId ?? DEFAULT_PRESET_ID;
   const active = getPreset(activeId);
+  const activeLabel = localize(`preset.${active.id}.label`, active.label);
   const resolved = resolvePreset(activeId, provider);
 
   return (
@@ -75,13 +78,13 @@ export function PresetPicker({
         onClick={() => setOpen((v) => !v)}
         title={
           isCustom
-            ? `Custom (was: ${active.label}). Click to switch or reapply.`
-            : `${active.label} — ${active.subtitle}`
+            ? tr("presetPicker.customWasClickToSwitchOr", { label: activeLabel })
+            : `${activeLabel} — ${localize(`preset.${active.id}.subtitle`, active.subtitle)}`
         }
       >
-        <span className="text-neutral-500">scene:</span>
+        <span className="text-neutral-500">{tr("presetPicker.scene")}</span>
         <span className="font-medium">
-          {isCustom ? `Custom (was: ${active.label})` : active.label}
+          {isCustom ? tr("presetPicker.customWas", { label: activeLabel }) : activeLabel}
         </span>
         <FieldsHint resolved={resolved} />
         <span className="text-neutral-600">▾</span>
@@ -108,16 +111,16 @@ export function PresetPicker({
                           isActive ? "text-emerald-300" : "text-neutral-100"
                         }`}
                       >
-                        {p.label}
+                        {localize(`preset.${p.id}.label`, p.label)}
                       </span>
                       {isActive && (
                         <span className="text-[9px] uppercase tracking-wider text-emerald-500/80">
-                          active
+                          {tr("intensityPicker.active")}
                         </span>
                       )}
                     </div>
                     <div className="text-[11px] text-neutral-500 mt-0.5">
-                      {p.subtitle}
+                      {localize(`preset.${p.id}.subtitle`, p.subtitle)}
                     </div>
                   </button>
                 </li>
@@ -127,7 +130,7 @@ export function PresetPicker({
           {isCustom && (
             <div className="border-t border-neutral-800 px-3 py-2 flex items-center justify-between">
               <span className="text-[11px] text-emerald-400">
-                You've edited sampling manually.
+                {tr("presetPicker.youveEditedSamplingManually")}
               </span>
               <button
                 className="text-[11px] px-2 py-0.5 rounded bg-emerald-700/70 hover:bg-emerald-600 text-emerald-50"
@@ -136,7 +139,7 @@ export function PresetPicker({
                   setOpen(false);
                 }}
               >
-                Reapply {active.label}
+                {tr("presetPicker.reapply")} {activeLabel}
               </button>
             </div>
           )}
@@ -147,13 +150,14 @@ export function PresetPicker({
 }
 
 function FieldsHint({ resolved }: { resolved: ResolvedPreset }) {
+  const { t: tr } = useI18n();
   // Only render the hint when the provider strips some fields — keeps the
   // pill quiet on the common case.
   if (resolved.supported_fields.length === 5) return null;
   return (
     <span
       className="text-[9px] font-mono text-neutral-500 ml-1"
-      title={`Only ${resolved.supported_fields.join(", ")} apply on this provider`}
+      title={tr("presetPicker.onlyApplyOnThisProvider", { fields: resolved.supported_fields.join(", ") })}
     >
       {resolved.supported_fields.length}/5
     </span>

@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Shown when the chat model is big and also does the background work.
 //
 // After every reply Chronicler runs background calls — fact extraction, the scene board, the ledger,
@@ -31,6 +32,7 @@ export function BackgroundModelHint({
   value: ChroniclerConfig;
   onChange: (cfg: ChroniclerConfig) => void;
 }) {
+  const { t: tr } = useI18n();
   const [state, setState] = useState<"idle" | "working" | { error: string }>("idle");
   const [reportedB, setReportedB] = useState<number | undefined>(undefined);
   const current = value.providers.find((p) => p.id === value.active_provider_id) ?? value.providers[0];
@@ -58,7 +60,7 @@ export function BackgroundModelHint({
     const sizes: Record<string, number> = {};
     for (const m of list.models) if (m.billions !== undefined) sizes[m.id] = m.billions;
     const pick = suggestChatModel(list.models.map((m) => m.id).filter((id) => id !== p.model), sizes);
-    if (!pick) return setState({ error: "That server has no small chat model to use. Pull one first, for example:  ollama pull qwen3.5:4b" });
+    if (!pick) return setState({ error: tr("backgroundModelHint.thatServerHasNoSmallChat") });
     const entry: ProviderConfigEntry = {
       ...p,
       id: `bg-${Date.now().toString(36)}`,
@@ -72,9 +74,7 @@ export function BackgroundModelHint({
 
   return (
     <div className="rounded-md border border-amber-700/60 bg-amber-900/20 p-3 text-[11px] leading-relaxed text-amber-100" role="status">
-      <strong className="font-semibold">“{active.model}” is a large model ({big}B) and it does the background work too.</strong> After every
-      reply Chronicler also runs memory extraction, the scene board, the ledger and the story summary on it, which can add most of a minute per
-      turn on a big model. Your next message goes first, but that work still takes that long. A small fast model handles it far better.
+      <strong className="font-semibold">“{active.model}{tr("backgroundModelHint.isALargeModel")}{big}{tr("backgroundModelHint.bAndItDoesTheBackground")}</strong> {tr("backgroundModelHint.afterEveryReplyChroniclerAlsoRuns")}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -82,9 +82,9 @@ export function BackgroundModelHint({
           disabled={state === "working"}
           className="rounded border border-amber-500/60 px-2.5 py-1 font-medium text-amber-50 hover:bg-amber-800/50 disabled:opacity-50"
         >
-          {state === "working" ? "looking…" : "use a small model for background tasks"}
+          {state === "working" ? tr("backgroundModelHint.looking") : tr("backgroundModelHint.useASmallModelForBackground")}
         </button>
-        <span className="text-amber-200/70">Needs enough memory to keep both models loaded; if Ollama has to swap them, each swap costs a few seconds.</span>
+        <span className="text-amber-200/70">{tr("backgroundModelHint.needsEnoughMemoryToKeepBoth")}</span>
       </div>
       {typeof state === "object" && <p className="mt-1.5 text-amber-300">⚠ {state.error}</p>}
     </div>

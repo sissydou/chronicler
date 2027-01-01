@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 import type { SessionMeta } from "../../lib/session/store";
 
 interface Props {
@@ -21,24 +22,25 @@ export function SessionList({
   onRename,
   onExport,
 }: Props) {
+  const { t: tr } = useI18n();
   return (
     <div className="border-b border-neutral-800 bg-neutral-950 flex-shrink-0">
       <div className="flex items-center justify-between px-4 py-2">
         <h3 className="text-[11px] uppercase tracking-wider text-neutral-500 font-semibold">
-          Sessions
+          {tr("sessions.sessions")}
         </h3>
         <button
           onClick={onNew}
-          title="Start a new chat with the current character"
+          title={tr("sessions.startANewChatWithThe")}
           className="text-[11px] rounded bg-emerald-700/70 hover:bg-emerald-600 text-white px-2 py-0.5"
         >
-          + new
+          {tr("sessions.new")}
         </button>
       </div>
       <div className="max-h-[280px] overflow-y-auto">
         {sessions.length === 0 && (
           <p className="text-[11px] text-neutral-600 italic px-4 py-3">
-            No prior sessions yet.
+            {tr("sessions.noPriorSessionsYet")}
           </p>
         )}
         {sessions.map((s) => (
@@ -79,6 +81,7 @@ function SessionRow({
   onRename?: (title: string) => void;
   onExport?: () => void;
 }) {
+  const { t: tr } = useI18n();
   return (
     <div
       className={`group px-4 py-2 cursor-pointer border-l-2 ${
@@ -117,7 +120,7 @@ function SessionRow({
           <div className="opacity-0 group-hover:opacity-100 flex gap-0.5 flex-shrink-0">
             {onExport && (
               <button
-                title="export as markdown"
+                title={tr("sessions.exportAsMarkdown")}
                 onClick={(e) => {
                   e.stopPropagation();
                   onExport();
@@ -129,10 +132,10 @@ function SessionRow({
             )}
             {onRename && (
               <button
-                title="rename"
+                title={tr("library.rename")}
                 onClick={(e) => {
                   e.stopPropagation();
-                  const next = prompt("Rename session:", session.title);
+                  const next = prompt(tr("sessions.renameSession"), session.title);
                   if (next && next.trim()) onRename(next.trim());
                 }}
                 className="w-5 h-5 text-[10px] text-neutral-500 hover:text-neutral-200"
@@ -142,10 +145,10 @@ function SessionRow({
             )}
             {onDelete && (
               <button
-                title="delete"
+                title={tr("common.delete")}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (confirm(`Delete session "${session.title}"?`)) onDelete();
+                  if (confirm(tr("sessions.deleteSession", { title: session.title }))) onDelete();
                 }}
                 className="w-5 h-5 text-[10px] text-neutral-500 hover:text-red-400"
               >

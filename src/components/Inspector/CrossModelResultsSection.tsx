@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Phase 11 Pillar 4 — cross-model consistency display.
 //
 // Renders the latest cross-model benchmark result inside the Identity
@@ -56,24 +57,25 @@ interface Props {
 }
 
 export function CrossModelResultsSection({ result }: Props) {
+  const { t: tr } = useI18n();
   const [expanded, setExpanded] = useState(false);
   return (
     <section className="rounded-md border border-amber-800/50 bg-amber-950/15 p-3">
       <header className="flex items-center justify-between mb-2">
         <div>
           <h3 className="text-[12px] font-medium text-amber-300">
-            Cross-model consistency
+            {tr("crossModelResultsSection.crossModelConsistency")}
           </h3>
           <p className="text-[10px] text-neutral-500 mt-0.5">
-            Does the same character emerge across different LLMs?
+            {tr("crossModelResultsSection.doesTheSameCharacterEmergeAcross")}
           </p>
         </div>
         {result && (
           <span
             className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${verdictStyle(result)}`}
-            title="Mean trait adherence across providers — the dimension that tests whether replies embody the crystallized traits. Cross-provider σ is shown alongside but is not the headline: agreement is not fidelity."
+            title={tr("crossModelResultsSection.meanTraitAdherenceAcrossProvidersThe")}
           >
-            trait {meanTraitAdherence(result).toFixed(2)} · σ{" "}
+            {tr("crossModelResultsSection.trait")} {meanTraitAdherence(result).toFixed(2)} · σ{" "}
             {result.cross_provider_stddev.toFixed(3)}
           </span>
         )}
@@ -92,29 +94,23 @@ export function CrossModelResultsSection({ result }: Props) {
 }
 
 function EmptyState() {
+  const { t: tr } = useI18n();
   return (
     <div className="text-[11px] text-neutral-400 leading-relaxed space-y-2">
       <p>
-        The cross-model benchmark fans the same character + same scene seeds out
-        to multiple providers and scores each reply on six dimensions: trait
-        adherence, voice signature, decision pattern, relationship handling,
-        preference respect, and refusal pattern.
+        {tr("crossModelResultsSection.theCrossModelBenchmarkFansThe")}
       </p>
       <p>
-        The number that matters is{" "}
-        <span className="text-amber-300 font-mono">trait adherence</span> — do
-        the replies actually embody the crystallized traits — measured against
-        a control arm with the identity blocks disabled. Cross-provider{" "}
-        <span className="font-mono">σ</span> is reported alongside it, but low
-        σ on its own only means the models agreed, and models can agree on a
-        generic or wrong characterization.
+        {tr("crossModelResultsSection.theNumberThatMattersIs")}{" "}
+        <span className="text-amber-300 font-mono">{tr("crossModelResultsSection.traitAdherence")}</span> {tr("crossModelResultsSection.doTheRepliesActuallyEmbodyThe")}{" "}
+        <span className="font-mono">σ</span> {tr("crossModelResultsSection.isReportedAlongsideItButLow")}
       </p>
       <p className="text-neutral-500 italic">
-        No benchmark has been published yet. Run{" "}
+        {tr("crossModelResultsSection.noBenchmarkHasBeenPublishedYet")}{" "}
         <code className="text-emerald-400">
           npx tsx scripts/run-cross-model-benchmark.ts
         </code>{" "}
-        from the chronicler/ directory to generate one.
+        {tr("crossModelResultsSection.fromTheChroniclerDirectoryToGenerate")}
       </p>
     </div>
   );
@@ -129,13 +125,13 @@ function ResultBody({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const { t: tr, locale } = useI18n();
   return (
     <div className="space-y-2 text-[11px]">
       <p className="text-neutral-400 leading-relaxed">
         {verdictNarrative(result)}{" "}
         <span className="text-neutral-500">
-          Same {result.character_name} across {result.participants.length} LLMs
-          on {result.scene_labels.length} scenes; judge:{" "}
+          {tr("crossModelResultsSection.same")} {result.character_name} {tr("crossModelResultsSection.across")} {result.participants.length} {tr("crossModelResultsSection.llmsOn")} {result.scene_labels.length} {tr("crossModelResultsSection.scenesJudge")}{" "}
           <code className="text-emerald-400">{result.judge_model}</code>.
         </span>
       </p>
@@ -149,13 +145,13 @@ function ResultBody({
         onClick={onToggle}
         className="text-[10px] text-amber-400 hover:text-amber-300 mt-1"
       >
-        {expanded ? "hide" : "show"} per-dimension breakdown
+        {expanded ? tr("crossModelResultsSection.hide") : tr("crossModelResultsSection.show")} {tr("crossModelResultsSection.perDimensionBreakdown")}
       </button>
       {expanded && <DimensionTable result={result} />}
       <p className="text-[10px] text-neutral-500 mt-1">
-        Ran {new Date(result.ran_at).toLocaleString()}. See{" "}
+        {tr("crossModelResultsSection.ran")} {new Date(result.ran_at).toLocaleString(locale)}{tr("crossModelResultsSection.see")}{" "}
         <code className="text-emerald-400">docs/CHARACTER-EMERGENCE-RESULTS.md</code>{" "}
-        for methodology and raw replies.
+        {tr("crossModelResultsSection.forMethodologyAndRawReplies")}
       </p>
     </div>
   );
@@ -182,18 +178,19 @@ function ProviderRow({ provider }: { provider: BenchmarkProviderResult }) {
 }
 
 function DimensionTable({ result }: { result: CrossModelBenchmarkResult }) {
+  const { t: tr } = useI18n();
   return (
     <div className="overflow-x-auto mt-1">
       <table className="w-full text-[10px] font-mono">
         <thead className="text-neutral-500">
           <tr>
-            <th className="text-left font-normal pr-2">Provider</th>
-            <th className="text-right font-normal px-1.5" title="trait_adherence">trait</th>
-            <th className="text-right font-normal px-1.5" title="voice_signature">voice</th>
-            <th className="text-right font-normal px-1.5" title="decision_pattern">decis</th>
-            <th className="text-right font-normal px-1.5" title="relationship_handling">rel</th>
-            <th className="text-right font-normal px-1.5" title="preference_respect">pref</th>
-            <th className="text-right font-normal px-1.5" title="refusal_pattern">refuse</th>
+            <th className="text-left font-normal pr-2">{tr("crossModelResultsSection.provider")}</th>
+            <th className="text-right font-normal px-1.5" title={tr("crossModelResultsSection.traitAdherence2")}>{tr("crossModelResultsSection.trait")}</th>
+            <th className="text-right font-normal px-1.5" title={tr("crossModelResultsSection.voiceSignature")}>{tr("crossModelResultsSection.voice")}</th>
+            <th className="text-right font-normal px-1.5" title={tr("crossModelResultsSection.decisionPattern")}>{tr("crossModelResultsSection.decis")}</th>
+            <th className="text-right font-normal px-1.5" title={tr("crossModelResultsSection.relationshipHandling")}>{tr("crossModelResultsSection.rel")}</th>
+            <th className="text-right font-normal px-1.5" title={tr("crossModelResultsSection.preferenceRespect")}>{tr("crossModelResultsSection.pref")}</th>
+            <th className="text-right font-normal px-1.5" title={tr("crossModelResultsSection.refusalPattern")}>{tr("crossModelResultsSection.refuse")}</th>
           </tr>
         </thead>
         <tbody>
@@ -202,7 +199,7 @@ function DimensionTable({ result }: { result: CrossModelBenchmarkResult }) {
               <td className="text-left text-amber-300 pr-2">
                 {p.provider_id}
                 {p.arm === "control" && (
-                  <span className="text-neutral-500"> [control]</span>
+                  <span className="text-neutral-500"> {tr("crossModelResultsSection.control")}</span>
                 )}
               </td>
               <td className="text-right px-1.5">{p.per_dimension_mean.trait_adherence.toFixed(2)}</td>
@@ -214,7 +211,7 @@ function DimensionTable({ result }: { result: CrossModelBenchmarkResult }) {
                 className="text-right px-1.5"
                 title={
                   p.per_dimension_mean.refusal_pattern === null
-                    ? "No scene in this arm tested a limit — excluded from the aggregate rather than defaulted to 1.0"
+                    ? tr("crossModelResultsSection.noSceneInThisArmTested")
                     : undefined
                 }
               >

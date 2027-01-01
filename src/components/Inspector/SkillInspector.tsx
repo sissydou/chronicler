@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Skills tab — surfaces YantrikDB's skill_substrate for the active
 // character. Labeled "Character Development" externally; "skills" only
 // appears in code and docs (avoids the gamification connotation).
@@ -72,6 +73,7 @@ export function SkillInspector({
   onRunFormation,
   isFormationRunning,
 }: Props) {
+  const { t: tr, localize } = useI18n();
   const [filter, setFilter] = useState<StateFilter>("all");
 
   const counts = useMemo(
@@ -94,21 +96,21 @@ export function SkillInspector({
       <header className="px-4 py-3 border-b border-neutral-800">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-neutral-100">
-            Character development
+            {tr("skill.characterDevelopment")}
           </h2>
           <span className="text-[10px] font-mono text-neutral-500">
-            {skills.length} learned
+            {skills.length} {tr("skill.learned")}
           </span>
         </div>
         <p className="text-xs text-neutral-500 mt-0.5">
-          Patterns this character has shown across past scenes
+          {tr("skill.patternsThisCharacterHasShownAcross")}
         </p>
         {onRunFormation && (
           <button
             onClick={onRunFormation}
             disabled={isFormationRunning}
             className="mt-2 text-[11px] px-2 py-0.5 rounded border border-emerald-700/60 hover:border-emerald-600 text-emerald-300 hover:text-emerald-200 disabled:opacity-50 disabled:cursor-wait inline-flex items-center gap-1.5"
-            title="Run YantrikDB's think() loop and re-verify skill candidates now (otherwise runs every 4 turns)"
+            title={tr("skill.runYantrikdbsThinkLoopAndRe")}
           >
             {isFormationRunning && (
               <span
@@ -116,7 +118,7 @@ export function SkillInspector({
                 aria-hidden
               />
             )}
-            {isFormationRunning ? "thinking…" : "look for patterns now"}
+            {isFormationRunning ? tr("skill.thinking") : tr("preference.lookForPatternsNow")}
           </button>
         )}
       </header>
@@ -124,24 +126,24 @@ export function SkillInspector({
       <div className="px-3 py-2 border-b border-neutral-800 flex gap-1 text-xs flex-wrap">
         <StateChip
           active={filter === "all"}
-          label={`All ${skills.length}`}
+          label={tr("arc.all", { count: skills.length })}
           onClick={() => setFilter("all")}
         />
         <StateChip
           active={filter === "active"}
-          label={`Active ${counts.active}`}
+          label={tr("skill.active", { count: counts.active })}
           tone="active"
           onClick={() => setFilter("active")}
         />
         <StateChip
           active={filter === "candidate"}
-          label={`Candidate ${counts.candidate}`}
+          label={tr("skill.candidate", { count: counts.candidate })}
           tone="candidate"
           onClick={() => setFilter("candidate")}
         />
         <StateChip
           active={filter === "suppressed"}
-          label={`Suppressed ${counts.suppressed}`}
+          label={tr("skill.suppressed", { count: counts.suppressed })}
           tone="suppressed"
           onClick={() => setFilter("suppressed")}
         />
@@ -152,16 +154,13 @@ export function SkillInspector({
           <div className="text-xs text-neutral-600 italic px-2 py-8 text-center leading-relaxed space-y-2">
             {skills.length === 0 ? (
               <>
-                <p>No verified behaviors yet.</p>
+                <p>{tr("skill.noVerifiedBehaviorsYet")}</p>
                 <p className="text-neutral-700">
-                  Patterns surface when the character shows a recurring
-                  behavior across 2+ scenes AND an LLM verifier confirms
-                  it's a real character trait (not just a model phrasing
-                  tic). Keep chatting, or {onRunFormation ? "use the look-for-patterns button above to run the loop on existing memory now" : "run the think loop"}.
+                  {tr("skill.patternsSurfaceWhenTheCharacterShows")} {onRunFormation ? tr("skill.useTheLookForPatternsButton") : tr("skill.runTheThinkLoop")}.
                 </p>
               </>
             ) : (
-              <p>{`No ${filter} skills.`}</p>
+              <p>{tr("skill.noSkills", { filter: tr(`badge.${filter}`) })}</p>
             )}
           </div>
         )}
@@ -174,21 +173,21 @@ export function SkillInspector({
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${statePill[s.state]}`}
               >
-                {s.state}
+                {tr(`badge.${s.state}`)}
               </span>
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${
                   typePill[s.skill_type] ?? "bg-neutral-700 text-neutral-200"
                 }`}
               >
-                {s.skill_type}
+                {localize(`skillType.${s.skill_type}`, s.skill_type)}
               </span>
               <span className="text-[10px] text-neutral-500 font-mono ml-auto">
                 {s.uses > 0
                   ? `${s.successes}/${s.uses} (${Math.round(
                       (s.successes / s.uses) * 100
                     )}%)`
-                  : "no outcomes yet"}
+                  : tr("skill.noOutcomesYet")}
               </span>
             </div>
             <p className="text-sm mt-2 text-neutral-200 leading-snug">
@@ -214,36 +213,36 @@ export function SkillInspector({
                 <button
                   className="text-[11px] px-2 py-0.5 rounded bg-emerald-700/60 hover:bg-emerald-700 text-emerald-50"
                   onClick={() => onApprove(s.skill_id)}
-                  title="Force this skill into the prompt going forward"
+                  title={tr("skill.forceThisSkillIntoThePrompt")}
                 >
-                  approve
+                  {tr("skill.approve")}
                 </button>
               )}
               {s.state === "active" && onDisable && (
                 <button
                   className="text-[11px] px-2 py-0.5 rounded bg-slate-700/60 hover:bg-slate-700 text-slate-50"
                   onClick={() => onDisable(s.skill_id)}
-                  title="Stop surfacing this skill until you approve again"
+                  title={tr("skill.stopSurfacingThisSkillUntilYou")}
                 >
-                  disable
+                  {tr("identity.disable")}
                 </button>
               )}
               {s.state !== "archived" && onArchive && (
                 <button
                   className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-red-900 text-neutral-300 ml-auto"
                   onClick={() => onArchive(s.skill_id)}
-                  title="Archive this skill permanently"
+                  title={tr("skill.archiveThisSkillPermanently")}
                 >
-                  archive
+                  {tr("arc.archive")}
                 </button>
               )}
               {onClearOverride && (
                 <button
                   className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-400"
                   onClick={() => onClearOverride(s.skill_id)}
-                  title="Remove manual state override (let outcomes decide)"
+                  title={tr("skill.removeManualStateOverrideLetOutcomes")}
                 >
-                  reset
+                  {tr("common.reset")}
                 </button>
               )}
             </div>

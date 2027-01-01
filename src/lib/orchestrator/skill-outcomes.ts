@@ -22,7 +22,7 @@
 //
 // Saga task #43.
 
-import type { YantrikClient } from "../yantrikdb/client";
+import type { SkillStore } from "../memory/service";
 import {
   logSkillTransition,
   type SkillState,
@@ -165,7 +165,7 @@ export class SkillOutcomeTracker {
   // any client-side flaw that re-fires for the same turn would double-count.
   private seen = new Set<string>();
 
-  constructor(private client: YantrikClient) {}
+  constructor(private client: Pick<SkillStore, "skillGet" | "skillOutcome">) {}
 
   /** Returns the de-dup key for this observation. */
   private key(skill_id: string, session_id: string, turn: number): string {

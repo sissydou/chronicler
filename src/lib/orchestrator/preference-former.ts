@@ -24,8 +24,8 @@
 
 import { limit } from "../limits";
 import type { LlmProvider } from "../providers";
-import type { YantrikClient } from "../yantrikdb/client";
-import type { RecallResult } from "../yantrikdb/client";
+import type { MemoryStore } from "../memory/service";
+import type { RecallResult } from "../memory/types";
 import type {
   InspectorPreference,
   InterpretationLevel,
@@ -36,6 +36,7 @@ import type {
 } from "../preferences/types";
 import {
   listPreferences,
+  updatePreferenceState,
   preferenceId,
   writePreference,
 } from "../preferences/substrate";
@@ -114,7 +115,7 @@ export class PreferenceFormer {
   private cache = new Map<string, VerifierItem[]>();
 
   constructor(
-    private client: YantrikClient,
+    private client: MemoryStore,
     private provider: LlmProvider,
     private model: string
   ) {}
@@ -420,13 +421,12 @@ function parseStrictJson(text: string): Record<string, unknown> | null {
  *  formation pipeline knows about state transitions for cache
  *  invalidation. */
 export async function applyUserDisposition(
-  client: YantrikClient,
+  client: MemoryStore,
   former: PreferenceFormer,
   pref: InspectorPreference,
   disposition: "kept" | "dismissed",
   character_id: string
 ): Promise<void> {
-  const { updatePreferenceState } = await import("../preferences/substrate");
   const nextState = disposition === "kept" ? "active" : "dismissed";
   await updatePreferenceState(client, pref.rid, nextState, {
     confirmed: disposition === "kept",

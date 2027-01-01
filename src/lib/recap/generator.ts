@@ -4,8 +4,8 @@
 
 import { limit } from "../limits";
 import type { LlmProvider } from "../providers";
-import type { YantrikClient } from "../yantrikdb/client";
-import { ns } from "../yantrikdb/types";
+import type { MemoryReader } from "../memory/service";
+import { ns } from "../memory/types";
 
 export interface RecapInput {
   character_id: string;
@@ -25,7 +25,7 @@ export interface RecapOutput {
 }
 
 export async function generateRecap(
-  client: YantrikClient,
+  client: Pick<MemoryReader, "recall">,
   input: RecapInput
 ): Promise<RecapOutput> {
   const charNs = ns.character(input.character_id);

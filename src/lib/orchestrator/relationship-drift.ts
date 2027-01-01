@@ -23,8 +23,8 @@
 
 import { limit } from "../limits";
 import type { LlmProvider } from "../providers";
-import type { YantrikClient } from "../yantrikdb/client";
-import type { RecallResult } from "../yantrikdb/client";
+import type { SkillStore } from "../memory/service";
+import type { RecallResult } from "../memory/types";
 
 export type DriftAxis =
   | "trust"
@@ -103,7 +103,7 @@ export class DriftFormer {
   private cache = new Map<string, DriftVerdict>();
 
   constructor(
-    private client: YantrikClient,
+    private client: Pick<SkillStore, "skillDefine">,
     private provider: LlmProvider,
     private model: string
   ) {}

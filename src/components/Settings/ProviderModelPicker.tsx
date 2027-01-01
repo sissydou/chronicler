@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // "Load models" for a provider: asks the server what it has and lets you click one.
 // Works for Ollama, OpenAI-compatible servers (vLLM, llama.cpp incl. Vulkan builds, LM Studio,
 // Ollama's /v1, OpenRouter…), Anthropic and Gemini — see lib/providers/list-models.ts.
@@ -5,6 +6,7 @@
 import { useState } from "react";
 import type { ProviderConfigEntry } from "../../lib/config";
 import { listModels, type ListKind, type ModelList } from "../../lib/providers/list-models";
+import { isOpenCodeGo } from "../../lib/providers/opencode-go";
 import type { TestResult } from "../../lib/providers/test-connection";
 
 const DEFAULT_BASE: Record<ListKind, string> = {
@@ -24,6 +26,7 @@ export function ProviderModelPicker({
   /** Makes one real call with this provider's current (even unsaved) settings. */
   onTest?: (p: ProviderConfigEntry) => Promise<TestResult>;
 }) {
+  const { t: tr } = useI18n();
   const [state, setState] = useState<ModelList | "loading" | null>(null);
   const [test, setTest] = useState<TestResult | "testing" | null>(null);
   async function runTest() {
@@ -33,6 +36,8 @@ export function ProviderModelPicker({
   }
   if (provider.kind === "mock") return null;
   const kind = provider.kind as ListKind;
+  const go = kind === "openai-compat" && isOpenCodeGo(provider.base_url);
+  const needsKey = go && !provider.api_key.trim();
 
   async function load() {
     setState("loading");
@@ -48,16 +53,17 @@ export function ProviderModelPicker({
         disabled={state === "loading"}
         className="text-[11px] rounded border border-neutral-700 px-2 py-0.5 text-neutral-300 hover:border-emerald-500/60 disabled:opacity-50"
       >
-        {state === "loading" ? "loading…" : "load models from this server"}
+        {state === "loading" ? tr("providerModelPicker.loading") : tr(go ? "provider.opencode-go.browse" : "providerModelPicker.loadModelsFromThisServer")}
       </button>
       {onTest && (
         <button
           type="button"
           onClick={() => void runTest()}
-          disabled={test === "testing" || provider.model.trim() === ""}
+          disabled={test === "testing" || provider.model.trim() === "" || needsKey}
+          title={needsKey ? tr("provider.opencode-go.keyRequired") : undefined}
           className="ml-2 text-[11px] rounded border border-neutral-700 px-2 py-0.5 text-neutral-300 hover:border-emerald-500/60 disabled:opacity-50"
         >
-          {test === "testing" ? "testing…" : "test connection"}
+          {test === "testing" ? tr("providerModelPicker.testing") : tr("providerModelPicker.testConnection")}
         </button>
       )}
       {test && test !== "testing" && (
@@ -65,7 +71,10 @@ export function ProviderModelPicker({
           {test.ok ? (
             <>
               <p className="text-emerald-300">
-                ✓ Works — “{provider.model}” answered{test.reply ? <> “{test.reply}”</> : ""} in {(test.ms / 1000).toFixed(1)} s.
+                {tr("providerModelPicker.works", {
+                  model: provider.model, seconds: (test.ms / 1000).toFixed(1),
+                  reply: test.reply ? ` “${test.reply}”` : "",
+                })}
               </p>
               {test.note && <p className="text-amber-300">⚠ {test.note}</p>}
             </>
@@ -73,7 +82,7 @@ export function ProviderModelPicker({
             <p className="text-amber-300">✗ {test.error}</p>
           )}
           {test.adapted.length > 0 && (
-            <p className="text-neutral-400">Adapted for this model (and remembered): {test.adapted.join("; ")}.</p>
+            <p className="text-neutral-400">{tr("providerModelPicker.adaptedForThisModelAndRemembered")} {test.adapted.join("; ")}.</p>
           )}
         </div>
       )}
@@ -85,13 +94,13 @@ export function ProviderModelPicker({
       {state && state !== "loading" && state.ok && (
         <div className="mt-1.5" role="status">
           {state.models.length === 0 ? (
-            <p className="text-[11px] text-amber-300">Connected, but the server lists no models.</p>
+            <p className="text-[11px] text-amber-300">{tr("providerModelPicker.connectedButTheServerListsNo")}</p>
           ) : (
             <>
               <p className={`text-[11px] ${missing ? "text-amber-300" : "text-emerald-300"}`}>
                 {missing
-                  ? `⚠ “${provider.model}” isn't on this server. Pick one of its ${state.models.length} models:`
-                  : `✓ ${state.models.length} model${state.models.length === 1 ? "" : "s"} available — click one to use it:`}
+                  ? tr("providerModelPicker.modelMissing", { model: provider.model, count: state.models.length })
+                  : tr("providerModelPicker.availableModels", { count: state.models.length })}
               </p>
               <div className="mt-1 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
                 {state.models.map((m) => (

@@ -2,9 +2,9 @@
 // edges, and initial personality — the "card is ingress only, don't think
 // in cards" rule. See Saga task #6.
 
-import type { YantrikClient } from "../yantrikdb/client";
-import { rememberAsCanon } from "../yantrikdb/client";
-import type { ChroniclerMetadata } from "../yantrikdb/types";
+import type { MemoryService, MemoryStore } from "../memory/service";
+import { rememberAsCanon } from "../memory/policy";
+import type { ChroniclerMetadata } from "../memory/types";
 import type { AnyCard } from "./types";
 
 export interface DecomposedCharacter {
@@ -18,8 +18,13 @@ export interface DecomposedCharacter {
   greetings: string[];
 }
 
+interface CardMemory extends Pick<MemoryService, "rememberBatch">,
+  Pick<MemoryStore, "listMemoriesInNamespace"> {
+  graphRelate(entity: string, target: string, relationship: string): Promise<void>;
+}
+
 export async function decomposeCard(
-  client: YantrikClient,
+  client: CardMemory,
   card: AnyCard,
   rawJson: string,
   opts: { session_id: string; user_id: string; world_id?: string } = {
@@ -115,7 +120,7 @@ export async function decomposeCard(
           // dedicated lorebook namespace keeps scanner queries cheap
           character_id,
           world_id,
-          lorebook_entry: lorebook_entry as import("../yantrikdb/types").LorebookEntryMeta,
+          lorebook_entry: lorebook_entry as import("../memory/types").LorebookEntryMeta,
         });
       })
       // Override namespace — rememberAsCanon defaults to character:<id>.

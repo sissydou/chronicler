@@ -1,25 +1,69 @@
-import { useState } from "react";
-import { ProviderModelPicker } from "./ProviderModelPicker";
-import { BackgroundModelHint } from "./BackgroundModelHint";
-import { AdvancedLimits } from "./AdvancedLimits";
-import { limitFrom } from "../../lib/limits";
-import { guessThinkingStyle } from "../../lib/providers/thinking";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n, LanguagePicker, type MessageKey } from "../../lib/i18n";
 import {
+  needsProvider,
+  saveConfig,
   type ChroniclerConfig,
   type ProviderConfigEntry,
-  type UserPersona,
-  saveConfig,
 } from "../../lib/config";
-import { PROVIDER_TEMPLATES } from "../../lib/providers/templates";
+import { limitDef, type LimitKey } from "../../lib/limits";
 import type { McpServerRegistry } from "../../lib/mcp/registry";
-import { McpServersSection } from "./McpServersSection";
 import type { YantrikClient } from "../../lib/yantrikdb/client";
-import { DangerZone } from "./DangerZone";
-import { ThemePicker } from "./ThemePicker";
-import { VisualsSection } from "./VisualsSection";
-import { VisionSection } from "./VisionSection";
-import { StorageSection } from "./StorageSection";
 import type { TestResult } from "../../lib/providers/test-connection";
+import { ThemePicker } from "./ThemePicker";
+import { PersonasSection } from "./PersonasSection";
+import { ProvidersSection } from "./ProvidersSection";
+import { RoleplaySection } from "./RoleplaySection";
+import { MemoryBackendSection } from "./MemoryBackendSection";
+import { StorageSection } from "./StorageSection";
+import { SettingsSectionHeading } from "./SettingsPrimitives";
+
+// Lazy-load secondary category panels so opening Settings stays instant.
+const VisionSection = lazy(() =>
+  import("./VisionSection").then((m) => ({ default: m.VisionSection }))
+);
+const VisualsSection = lazy(() =>
+  import("./VisualsSection").then((m) => ({ default: m.VisualsSection }))
+);
+const AdvancedLimits = lazy(() =>
+  import("./AdvancedLimits").then((m) => ({ default: m.AdvancedLimits }))
+);
+const McpServersSection = lazy(() =>
+  import("./McpServersSection").then((m) => ({ default: m.McpServersSection }))
+);
+const DangerZone = lazy(() =>
+  import("./DangerZone").then((m) => ({ default: m.DangerZone }))
+);
+
+type SettingsTab =
+  | "general"
+  | "models"
+  | "story"
+  | "media"
+  | "memory"
+  | "advanced";
+
+const LAST_TAB_KEY = "chronicler:settings-tab";
+
+function readInitialTab(cfg: ChroniclerConfig): SettingsTab {
+  if (needsProvider(cfg)) return "models";
+  try {
+    const saved = window.sessionStorage.getItem(LAST_TAB_KEY) as SettingsTab | null;
+    if (
+      saved === "general" ||
+      saved === "models" ||
+      saved === "story" ||
+      saved === "media" ||
+      saved === "memory" ||
+      saved === "advanced"
+    ) {
+      return saved;
+    }
+  } catch {
+    /* ignore */
+  }
+  return "general";
+}
 
 interface Props {
   config: ChroniclerConfig;
@@ -35,6 +79,88 @@ interface Props {
   onTestProvider?: (p: ProviderConfigEntry) => Promise<TestResult>;
 }
 
+function PanelFallback() {
+  const { t: tr } = useI18n();
+  return (
+    <div className="py-10 text-xs text-neutral-500 flex items-center justify-center gap-2">
+      <span
+        className="inline-block w-3.5 h-3.5 rounded-full border-2 border-neutral-600 border-t-emerald-400 animate-spin"
+        aria-hidden="true"
+      />
+      <span>{tr("app.loadingView")}</span>
+    </div>
+  );
+}
+
+function TabIcon({ id }: { id: SettingsTab }) {
+  const common = {
+    width: 15,
+    height: 15,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+    className: "shrink-0 opacity-85",
+  };
+  switch (id) {
+    case "general":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+    case "models":
+      return (
+        <svg {...common}>
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <rect x="9" y="9" width="6" height="6" rx="1" />
+          <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3" />
+        </svg>
+      );
+    case "story":
+      return (
+        <svg {...common}>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg>
+      );
+    case "media":
+      return (
+        <svg {...common}>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <circle cx="8.5" cy="10.5" r="1.5" />
+          <path d="m21 15-5-5L5 21" />
+        </svg>
+      );
+    case "memory":
+      return (
+        <svg {...common}>
+          <ellipse cx="12" cy="5" rx="8" ry="3" />
+          <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+          <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+        </svg>
+      );
+    case "advanced":
+      return (
+        <svg {...common}>
+          <line x1="4" y1="21" x2="4" y2="14" />
+          <line x1="4" y1="10" x2="4" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12" y2="3" />
+          <line x1="20" y1="21" x2="20" y2="16" />
+          <line x1="20" y1="12" x2="20" y2="3" />
+          <line x1="1" y1="14" x2="7" y2="14" />
+          <line x1="9" y1="8" x2="15" y2="8" />
+          <line x1="17" y1="16" x2="23" y2="16" />
+        </svg>
+      );
+  }
+}
+
 export function SettingsPanel({
   config,
   onClose,
@@ -45,541 +171,318 @@ export function SettingsPanel({
   yantrikClient,
   onTestProvider,
 }: Props) {
+  const { t: tr } = useI18n();
   const [draft, setDraft] = useState<ChroniclerConfig>(config);
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    readInitialTab(config)
+  );
 
-  function commit() {
+  const selectTab = useCallback((tab: SettingsTab) => {
+    setActiveTab(tab);
+    try {
+      window.sessionStorage.setItem(LAST_TAB_KEY, tab);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const isDirty = useMemo(() => {
+    try {
+      return JSON.stringify(draft) !== JSON.stringify(config);
+    } catch {
+      return true;
+    }
+  }, [config, draft]);
+
+  const missingModel = useMemo(() => needsProvider(draft), [draft]);
+
+  const realProviderCount = useMemo(
+    () => draft.providers.filter((p) => p.kind !== "mock").length,
+    [draft.providers]
+  );
+
+  const changedLimitsCount = useMemo(
+    () =>
+      Object.keys(draft.limits ?? {}).filter((k) => limitDef(k as LimitKey))
+        .length,
+    [draft.limits]
+  );
+
+  const commit = useCallback(() => {
     saveConfig(draft);
     onSave(draft);
     onClose();
-  }
+  }, [draft, onClose, onSave]);
 
-  function updateYantrik(next: ChroniclerConfig["yantrikdb"]) {
-    setDraft({ ...draft, yantrikdb: next });
-  }
+  const discard = useCallback(() => {
+    setDraft(config);
+  }, [config]);
 
-  function updateProvider(id: string, patch: Partial<ProviderConfigEntry>) {
-    setDraft({
-      ...draft,
-      providers: draft.providers.map((p) =>
-        p.id === id ? { ...p, ...patch } : p
-      ),
-    });
-  }
+  // Save on Cmd/Ctrl+S inside the modal; Escape closes.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        commit();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [commit, onClose]);
 
-  function addProviderFromTemplate(templateKey: string) {
-    const tpl = PROVIDER_TEMPLATES.find((t) => t.key === templateKey);
-    if (!tpl) return;
-    const entry = tpl.build();
-    // Templates share a counter for internal id generation but if a user
-    // adds the same template twice in one session we still want unique ids.
-    if (draft.providers.some((p) => p.id === entry.id)) {
-      entry.id = `${entry.id}-${Math.random().toString(36).slice(2, 5)}`;
-    }
-    setDraft({
-      ...draft,
-      providers: [...draft.providers, entry],
-      active_provider_id: entry.id,
-    });
-  }
+  const navItems: Array<{
+    id: SettingsTab;
+    labelKey: MessageKey;
+    badge?: string | number;
+    warning?: boolean;
+  }> = [
+    { id: "general", labelKey: "settings.tabGeneral" },
+    {
+      id: "models",
+      labelKey: "settings.tabModels",
+      badge: realProviderCount > 0 ? realProviderCount : undefined,
+      warning: missingModel,
+    },
+    { id: "story", labelKey: "settings.tabStory" },
+    { id: "media", labelKey: "settings.tabMedia" },
+    { id: "memory", labelKey: "settings.tabMemory" },
+    {
+      id: "advanced",
+      labelKey: "settings.tabAdvanced",
+      badge: changedLimitsCount > 0 ? changedLimitsCount : undefined,
+    },
+  ];
+
+  const handlePersonasChange = useCallback(
+    (personas: NonNullable<ChroniclerConfig["user_personas"]>, activeId: string) => {
+      setDraft((prev) => ({
+        ...prev,
+        user_personas: personas,
+        active_persona_id: activeId,
+        user_persona: personas.find((p) => p.id === activeId) ??
+          personas[0] ?? { id: "default", name: "You" },
+      }));
+    },
+    []
+  );
+
+  const handleYantrikChange = useCallback(
+    (next: ChroniclerConfig["yantrikdb"]) => {
+      setDraft((prev) => ({ ...prev, yantrikdb: next }));
+    },
+    []
+  );
+
+  const handleVisualsChange = useCallback(
+    (images: ChroniclerConfig["images"]) => {
+      setDraft((prev) => ({ ...prev, images }));
+    },
+    []
+  );
 
   return (
-    <div className="fixed inset-0 bg-black/35 backdrop-blur-[2px] flex items-center justify-center z-50">
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg w-[640px] max-h-[85vh] overflow-y-auto shadow-2xl">
-        <header className="px-5 py-3 border-b border-neutral-800 flex items-center justify-between">
-          <h2 className="text-base font-semibold">Settings <span className="ml-2 text-[10px] font-normal text-neutral-500" title="The version of this page">v{__APP_VERSION__}</span></h2>
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-100 text-sm">
-            close
+    <div
+      className="chr-fade-in fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("settings.title")}
+        className="chr-slide-down flex flex-col w-full max-w-[920px] h-[92dvh] sm:h-[84vh] max-h-[760px] rounded-2xl border border-neutral-800/90 bg-neutral-900/95 backdrop-blur-xl shadow-2xl shadow-black/50 overflow-hidden"
+      >
+        {/* Top bar */}
+        <header className="shrink-0 px-4 sm:px-6 py-3.5 border-b border-neutral-800/80 bg-neutral-950/60 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h2 className="text-base font-semibold text-neutral-100 tracking-tight truncate">
+              {tr("settings.title")}
+            </h2>
+            <span
+              className="text-[10px] font-mono text-neutral-400 bg-neutral-900 border border-neutral-800 rounded-full px-2 py-0.5 shrink-0"
+              title={tr("settings.theVersionOfThisPage")}
+            >
+              v{__APP_VERSION__}
+            </span>
+            {isDirty && (
+              <span className="hidden xs:inline-flex items-center gap-1.5 text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-full px-2.5 py-0.5 shrink-0">
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full bg-amber-400"
+                />
+                {tr("settings.unsavedChanges")}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={tr("common.close")}
+            className="text-xs text-neutral-400 hover:text-neutral-100 rounded-lg border border-neutral-800 hover:border-neutral-700 px-2.5 py-1"
+          >
+            {tr("common.close")}
           </button>
         </header>
 
-        <section className="p-5 space-y-5">
-          <ThemePicker />
-
-          <PersonasSection
-            personas={draft.user_personas ?? []}
-            activeId={draft.active_persona_id}
-            onChange={(personas, activeId) =>
-              setDraft({
-                ...draft,
-                user_personas: personas,
-                active_persona_id: activeId,
-                // Keep legacy single-persona field in sync with the active
-                // selection so anything reading user_persona still works.
-                user_persona: personas.find((p) => p.id === activeId) ??
-                  personas[0] ?? { id: "default", name: "You" },
-              })
-            }
-          />
-
-          <StorageSection />
-
-          <VisionSection value={draft} onChange={setDraft} />
-
-          <VisualsSection value={draft.images} onChange={(images) => setDraft({ ...draft, images })} />
-
-          <div>
-            <h3 className="text-sm font-semibold text-neutral-200 mb-2">Scene board</h3>
-            <label className="flex items-start gap-2 border border-neutral-800 rounded-md p-3 bg-neutral-950 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={draft.scene_tracking !== false}
-                onChange={(e) => setDraft({ ...draft, scene_tracking: e.target.checked })}
-              />
-              <span className="text-[12px] text-neutral-300 leading-relaxed">
-                Keep the scene board up to date automatically
-                <span className="block text-[11px] text-neutral-500">
-                  After each reply, one small extra model call updates location, time, who is
-                  present, objectives and what you carry. You can always edit the board by hand.
-                  Works well from about a 4B-parameter model up; very small models (1–2B) miss
-                  changes and invent details, so turn this off for those.
-                </span>
-              </span>
-            </label>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-neutral-200 mb-2">Long-chat memory</h3>
-            <label className="flex items-start gap-2 border border-neutral-800 rounded-md p-3 bg-neutral-950 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={draft.story_summary !== false}
-                onChange={(e) => setDraft({ ...draft, story_summary: e.target.checked })}
-              />
-              <span className="text-[12px] text-neutral-300 leading-relaxed">
-                Keep a running "story so far"
-                <span className="block text-[11px] text-neutral-500">
-                  Older messages are summarised into short chapters, so a long roleplay still remembers what
-                  happened long ago — a promise, a name, where something was hidden. You can read and edit the
-                  chapters above the chat. Uses about one small extra model call per three exchanges.
-                </span>
-              </span>
-            </label>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-neutral-200 mb-2">Character identity</h3>
-            <label className="flex items-start gap-2 border border-neutral-800 rounded-md p-3 bg-neutral-950 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={draft.enact_traits === true}
-                onChange={(e) => setDraft({ ...draft, enact_traits: e.target.checked })}
-              />
-              <span className="text-[12px] text-neutral-300 leading-relaxed">
-                Spell out what a character's core traits look like on the page
-                <span className="block text-[11px] text-neutral-500">
-                  Once a character has developed core traits, each is shown to the model with a line such as
-                  "When she has caused harm, she does the thing that would have prevented it instead of
-                  saying sorry." In our tests this helped on average, not on every model, and it did not
-                  make small models reliable — treat it as experimental. Costs one small extra model call
-                  per new trait, using your background model. Off by default.
-                </span>
-              </span>
-            </label>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-neutral-200 mb-2">Consequences</h3>
-            <label className="flex items-start gap-2 border border-neutral-800 rounded-md p-3 bg-neutral-950 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={draft.consequences !== false}
-                onChange={(e) => setDraft({ ...draft, consequences: e.target.checked })}
-              />
-              <span className="text-[12px] text-neutral-300 leading-relaxed">
-                The world remembers what you do
-                <span className="block text-[11px] text-neutral-500">
-                  Thefts, lies, promises, violence and secrets are noted, and a few turns later the
-                  characters who saw or heard of them may act on it. Uses a small extra model call, only on
-                  turns where something consequential seems to have happened. Needs the scene board.
-                </span>
-              </span>
-            </label>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-neutral-200 mb-2">Proactive messages</h3>
-            <div className="border border-neutral-800 rounded-md p-3 bg-neutral-950 space-y-2">
-              <LabeledSelect
-                label="character takes initiative"
-                value={draft.proactive_mode ?? "off"}
-                options={[
-                  { value: "off", label: "off — only reply to user" },
-                  { value: "passive", label: "passive — after idle + strong urge" },
-                  { value: "aggressive", label: "aggressive — any pending urge" },
-                ]}
-                onChange={(v) =>
-                  setDraft({
-                    ...draft,
-                    proactive_mode: v as "off" | "passive" | "aggressive",
-                  })
-                }
-              />
-              {draft.proactive_mode === "passive" && (
-                <LabeledInput
-                  label="idle threshold (seconds)"
-                  type="number"
-                  value={String(draft.proactive_idle_seconds ?? 180)}
-                  onChange={(v) =>
-                    setDraft({
-                      ...draft,
-                      proactive_idle_seconds: Number(v) || 180,
-                    })
-                  }
-                />
-              )}
-              <p className="text-[11px] text-neutral-500 leading-relaxed">
-                The character acts on accumulated urges (YantrikDB triggers). Off by default — try passive first.
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-neutral-200 mb-2">Memory backend</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <RadioCard
-                active={draft.yantrikdb.kind === "memory"}
-                title="In-memory"
-                subtitle="ephemeral, for testing"
-                onClick={() => updateYantrik({ kind: "memory" })}
-              />
-              <RadioCard
-                active={draft.yantrikdb.kind === "mcp"}
-                title="YantrikDB (MCP)"
-                subtitle="persistent, semantic recall"
-                onClick={() =>
-                  updateYantrik({
-                    kind: "mcp",
-                    mcp: draft.yantrikdb.mcp ?? {
-                      kind: "streamable-http",
-                      url: "/api/mcp",
-                    },
-                  })
-                }
-              />
-            </div>
-            {draft.yantrikdb.kind === "mcp" && (
-              <div className="mt-3 space-y-2 border border-neutral-800 rounded-md p-3 bg-neutral-950">
-                <LabeledSelect
-                  label="transport"
-                  value={draft.yantrikdb.mcp?.kind ?? "streamable-http"}
-                  options={[
-                    { value: "streamable-http", label: "streamable-http" },
-                    { value: "sse", label: "sse" },
-                  ]}
-                  onChange={(v) =>
-                    updateYantrik({
-                      kind: "mcp",
-                      mcp: {
-                        ...(draft.yantrikdb.mcp ?? { kind: "sse", url: "" }),
-                        kind: v as "sse" | "streamable-http",
-                      },
-                    })
-                  }
-                />
-                <LabeledInput
-                  label="url"
-                  value={draft.yantrikdb.mcp?.url ?? ""}
-                  onChange={(v) =>
-                    updateYantrik({
-                      kind: "mcp",
-                      mcp: {
-                        ...(draft.yantrikdb.mcp ?? { kind: "sse", url: "" }),
-                        url: v,
-                      },
-                    })
-                  }
-                  placeholder="/api/mcp"
-                />
-                <LabeledInput
-                  label="bearer token"
-                  value={draft.yantrikdb.mcp?.authToken ?? ""}
-                  onChange={(v) =>
-                    updateYantrik({
-                      kind: "mcp",
-                      mcp: {
-                        ...(draft.yantrikdb.mcp ?? { kind: "sse", url: "" }),
-                        authToken: v,
-                      },
-                    })
-                  }
-                  type="password"
-                />
-                <p className="text-[11px] text-neutral-500 leading-relaxed">
-                  Default is <code className="text-neutral-300">/api/mcp</code> — the Node server proxies to the YantrikDB service defined in <code className="text-neutral-300">docker-compose.yml</code>. Override only if you run YantrikDB elsewhere.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-semibold text-neutral-200">LLM providers</h3>
-              <div className="flex items-center gap-2">
-                <select
-                  className="text-[11px] bg-neutral-900 border border-neutral-700 hover:border-neutral-600 text-neutral-300 rounded px-2 py-0.5"
-                  value=""
-                  onChange={(e) => {
-                    const key = e.currentTarget.value;
-                    if (!key) return;
-                    addProviderFromTemplate(key);
-                    e.currentTarget.value = "";
-                  }}
-                  title="Pick from common providers — base URL + model defaults are pre-filled"
-                >
-                  <option value="">+ add provider…</option>
-                  {PROVIDER_TEMPLATES.map((t) => (
-                    <option key={t.key} value={t.key}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            {draft.providers.filter((p) => p.kind !== "mock").length > 0 && (
-              <div className="mb-3 border border-neutral-800 rounded-md p-3 bg-neutral-950">
-                <LabeledSelect
-                  label="extraction provider (optional)"
-                  value={draft.extraction_provider_id ?? ""}
-                  options={[
-                    { value: "", label: "(use active provider)" },
-                    ...draft.providers.map((p) => ({ value: p.id, label: p.label })),
-                  ]}
-                  onChange={(v) =>
-                    setDraft({
-                      ...draft,
-                      extraction_provider_id: v || undefined,
-                    })
-                  }
-                />
-                <p className="text-[11px] text-neutral-500 leading-relaxed mt-1.5">
-                  The fact extractor runs after each reply and classifies turns into reflex/heuristic/canon. A small/fast model here (qwen2.5:1.5b, gemma3:270m) shaves seconds off per-turn latency.
-                </p>
-              </div>
-            )}
-            <BackgroundModelHint value={draft} onChange={setDraft} />
-            <div className="space-y-2">
-              {draft.providers.map((p) => (
-                <div
-                  key={p.id}
-                  className={`border rounded-md p-3 ${
-                    draft.active_provider_id === p.id
-                      ? "border-emerald-600 bg-emerald-500/5"
-                      : "border-neutral-800 bg-neutral-950"
+        {/* Body: Responsive Left Sidebar (desktop) + Horizontal Pill Rail (mobile) */}
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+          <nav
+            role="tablist"
+            aria-label={tr("settings.title")}
+            className="shrink-0 flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto chr-no-scrollbar border-b md:border-b-0 md:border-r border-neutral-800/80 bg-neutral-950/45 p-2 md:p-3 md:w-[220px]"
+          >
+            {navItems.map((item) => {
+              const selected = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => selectTab(item.id)}
+                  className={`shrink-0 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap text-left ${
+                    selected
+                      ? "text-neutral-100 border border-emerald-500/40"
+                      : "text-neutral-400 hover:text-neutral-100 hover:bg-neutral-900/70 border border-transparent"
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        checked={draft.active_provider_id === p.id}
-                        onChange={() => setDraft({ ...draft, active_provider_id: p.id })}
+                  <span className="flex items-center gap-2.5">
+                    <TabIcon id={item.id} />
+                    <span>{tr(item.labelKey)}</span>
+                  </span>
+                  {item.warning ? (
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full bg-amber-400 shrink-0"
+                    />
+                  ) : item.badge !== undefined ? (
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-neutral-800/90 text-neutral-300 shrink-0">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Content pane */}
+          <div
+            role="tabpanel"
+            className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5"
+          >
+            <div className="max-w-2xl space-y-6">
+              {activeTab === "general" && (
+                <>
+                  <LanguagePicker />
+                  <ThemePicker />
+                  <PersonasSection
+                    personas={draft.user_personas ?? []}
+                    activeId={draft.active_persona_id}
+                    onChange={handlePersonasChange}
+                  />
+                </>
+              )}
+
+              {activeTab === "models" && (
+                <ProvidersSection
+                  draft={draft}
+                  onChange={setDraft}
+                  onTestProvider={onTestProvider}
+                />
+              )}
+
+              {activeTab === "story" && (
+                <RoleplaySection draft={draft} onChange={setDraft} />
+              )}
+
+              {activeTab === "media" && (
+                <Suspense fallback={<PanelFallback />}>
+                  <VisionSection value={draft} onChange={setDraft} />
+                  <VisualsSection
+                    value={draft.images}
+                    onChange={handleVisualsChange}
+                  />
+                </Suspense>
+              )}
+
+              {activeTab === "memory" && (
+                <>
+                  <MemoryBackendSection
+                    value={draft.yantrikdb}
+                    onChange={handleYantrikChange}
+                  />
+                  <StorageSection />
+                  {(onExportBackup || onImportBackup) && (
+                    <div>
+                      <SettingsSectionHeading
+                        title={tr("settings.backupSection")}
+                        description={tr("settings.backupHint")}
                       />
-                      <input
-                        className="bg-transparent text-sm font-medium text-neutral-100 focus:outline-none"
-                        value={p.label}
-                        onChange={(e) => updateProvider(p.id, { label: e.currentTarget.value })}
-                      />
-                      <span className="text-[10px] uppercase tracking-wider text-neutral-500 font-mono">
-                        {p.kind}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() =>
-                        setDraft({
-                          ...draft,
-                          providers: draft.providers.filter((x) => x.id !== p.id),
-                        })
-                      }
-                      className="text-xs text-neutral-500 hover:text-red-400"
-                    >
-                      remove
-                    </button>
-                  </div>
-                  {p.kind !== "mock" && (
-                    <div className="space-y-1.5">
-                      {(p.kind === "openai-compat" || p.kind === "ollama" || p.kind === "anthropic") && (
-                        <LabeledInput
-                          label={p.kind === "anthropic" ? "base url (optional — empty uses api.anthropic.com)" : "base url"}
-                          value={p.base_url ?? ""}
-                          onChange={(v) => updateProvider(p.id, { base_url: v })}
-                        />
-                      )}
-                      <LabeledInput
-                        label="model"
-                        value={p.model}
-                        onChange={(v) => updateProvider(p.id, { model: v })}
-                      />
-                      <ProviderModelPicker provider={p} onPick={(m) => updateProvider(p.id, { model: m })} onTest={onTestProvider} />
-                      <LabeledInput
-                        label="api key"
-                        value={p.api_key}
-                        onChange={(v) => updateProvider(p.id, { api_key: v })}
-                        type="password"
-                      />
-                      {p.kind === "ollama" && (
-                        <label className="flex items-start gap-2 text-[11px] text-neutral-400 pt-1">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5"
-                            checked={p.disable_thinking ?? false}
-                            onChange={(e) =>
-                              updateProvider(p.id, {
-                                disable_thinking: e.currentTarget.checked,
-                              })
-                            }
-                          />
-                          <span>
-                            turn thinking off <span className="text-neutral-500">— strongly recommended for Qwen3 / 3.5 / 3.8, DeepSeek-R1 and other reasoning models.
-                            Left on, they can spend the whole reply budget thinking and answer with nothing, or take minutes. Sends{" "}
-                            <code className="bg-neutral-900 px-1">think: false</code> (gpt-oss can't be turned off, so it gets its lowest level).</span>
-                          </span>
-                        </label>
-                      )}
-                      {p.kind === "openai-compat" && (
-                        <div className="pt-1 space-y-1">
-                          <label className="flex items-start gap-2 text-[11px] text-neutral-400">
+                      <div className="border border-neutral-800/90 rounded-xl p-3.5 bg-neutral-950/75 flex flex-wrap items-center gap-2">
+                        {onExportBackup && (
+                          <button
+                            type="button"
+                            onClick={onExportBackup}
+                            className="text-xs px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 hover:border-emerald-500/60 text-neutral-200"
+                            title={tr("settings.downloadEverythingAsASingleJson")}
+                          >
+                            {tr("settings.exportBackup")}
+                          </button>
+                        )}
+                        {onImportBackup && (
+                          <label className="text-xs px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 hover:border-emerald-500/60 text-neutral-200 cursor-pointer">
+                            {tr("settings.importBackup")}
                             <input
-                              type="checkbox"
-                              className="mt-0.5"
-                              checked={p.disable_thinking ?? false}
-                              onChange={(e) => updateProvider(p.id, { disable_thinking: e.currentTarget.checked })}
+                              type="file"
+                              accept=".json"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.currentTarget.files?.[0];
+                                if (f && onImportBackup) {
+                                  void onImportBackup(f);
+                                  onClose();
+                                }
+                              }}
                             />
-                            <span>
-                              turn thinking off <span className="text-neutral-500">— for reasoning models served through an OpenAI-style API. The switch differs
-                              by server; pick yours below.</span>
-                            </span>
                           </label>
-                          {(p.disable_thinking ?? false) && (
-                            <label className="flex items-center gap-2 text-[11px] text-neutral-400 pl-5">
-                              how
-                              <select
-                                className="bg-neutral-900 border border-neutral-700 rounded px-1.5 py-0.5 text-[11px] text-neutral-200"
-                                value={p.thinking_style ?? "auto"}
-                                onChange={(e) =>
-                                  updateProvider(p.id, { thinking_style: e.currentTarget.value === "auto" ? undefined : (e.currentTarget.value as "none" | "reasoning_effort" | "template_kwargs") })
-                                }
-                              >
-                                <option value="auto">auto ({guessThinkingStyle(p.base_url ?? "") === "reasoning_effort" ? "Ollama /v1" : "send nothing"})</option>
-                                <option value="reasoning_effort">Ollama /v1 — reasoning_effort: none</option>
-                                <option value="template_kwargs">vLLM / llama.cpp / LM Studio — chat_template_kwargs</option>
-                                <option value="none">send nothing</option>
-                              </select>
-                            </label>
-                          )}
-                        </div>
-                      )}
-                      <details className="pt-1">
-                        <summary className="text-[11px] text-neutral-400 cursor-pointer hover:text-neutral-200">
-                          sampling &amp; limits (advanced)
-                        </summary>
-                        <div className="grid grid-cols-2 gap-1.5 mt-2">
-                          <NumInput
-                            label="max reply tokens"
-                            value={p.max_response_tokens}
-                            onChange={(v) => updateProvider(p.id, { max_response_tokens: v })}
-                            placeholder={String(limitFrom(draft.limits, "reply.default_tokens"))}
-                            step={64}
-                          />
-                          {p.kind === "ollama" && (
-                            <NumInput
-                              label="context window (num_ctx)"
-                              value={p.context_window}
-                              onChange={(v) => updateProvider(p.id, { context_window: v })}
-                              placeholder="server default"
-                              step={1024}
-                            />
-                          )}
-                          <NumInput
-                            label="temperature"
-                            value={p.temperature}
-                            onChange={(v) => updateProvider(p.id, { temperature: v })}
-                            placeholder="0.9"
-                            step={0.05}
-                          />
-                          <NumInput
-                            label="top_p"
-                            value={p.top_p}
-                            onChange={(v) => updateProvider(p.id, { top_p: v })}
-                            placeholder="0.95"
-                            step={0.01}
-                          />
-                          {p.kind === "ollama" && (
-                            <>
-                              <NumInput
-                                label="top_k"
-                                value={p.top_k}
-                                onChange={(v) => updateProvider(p.id, { top_k: v })}
-                                placeholder="40"
-                                step={1}
-                              />
-                              <NumInput
-                                label="min_p"
-                                value={p.min_p}
-                                onChange={(v) => updateProvider(p.id, { min_p: v })}
-                                placeholder="0.05"
-                                step={0.01}
-                              />
-                              <NumInput
-                                label="rep penalty"
-                                value={p.repetition_penalty}
-                                onChange={(v) =>
-                                  updateProvider(p.id, { repetition_penalty: v })
-                                }
-                                placeholder="1.1"
-                                step={0.05}
-                              />
-                            </>
-                          )}
-                        </div>
-                        {p.kind === "ollama" && p.context_window !== undefined &&
-                          limitFrom(draft.limits, "prompt.total_tokens") + (p.max_response_tokens ?? limitFrom(draft.limits, "reply.default_tokens")) > p.context_window && (
-                            <p className="mt-1.5 text-[11px] leading-relaxed text-amber-300" role="status">
-                              ⚠ The prompt budget ({limitFrom(draft.limits, "prompt.total_tokens")}) plus the reply ({p.max_response_tokens ?? limitFrom(draft.limits, "reply.default_tokens")}) is more than this context window ({p.context_window}). Older text will be cut off — raise the window or lower those.
-                            </p>
-                          )}
-                      </details>
+                        )}
+                      </div>
                     </div>
                   )}
-                </div>
-              ))}
+                </>
+              )}
+
+              {activeTab === "advanced" && (
+                <Suspense fallback={<PanelFallback />}>
+                  <AdvancedLimits value={draft} onChange={setDraft} />
+                  {mcpRegistry && <McpServersSection registry={mcpRegistry} />}
+                  {yantrikClient && <DangerZone client={yantrikClient} />}
+                </Suspense>
+              )}
             </div>
           </div>
-        </section>
+        </div>
 
-        <section className="px-5 py-4 border-t border-neutral-800">
-          <AdvancedLimits value={draft} onChange={setDraft} />
-        </section>
-
-        {mcpRegistry && (
-          <section className="px-5 py-4 border-t border-neutral-800">
-            <McpServersSection registry={mcpRegistry} />
-          </section>
-        )}
-
-        {yantrikClient && (
-          <section className="px-5 py-4 border-t border-neutral-800">
-            <DangerZone client={yantrikClient} />
-          </section>
-        )}
-
-        <footer className="px-5 py-3 border-t border-neutral-800 flex items-center justify-between gap-2">
-          <div className="flex gap-1.5">
+        {/* Sticky footer */}
+        <footer className="shrink-0 px-4 sm:px-6 py-3 border-t border-neutral-800/80 bg-neutral-950/70 flex flex-wrap items-center justify-between gap-2 chr-safe-bottom">
+          <div className="flex items-center gap-1.5">
             {onExportBackup && (
               <button
+                type="button"
                 onClick={onExportBackup}
-                className="text-xs px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
-                title="Download everything as a single JSON backup"
+                className="text-xs px-2.5 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900/70 hover:border-neutral-700 text-neutral-300 hover:text-neutral-100"
+                title={tr("settings.downloadEverythingAsASingleJson")}
               >
-                export backup
+                {tr("settings.exportBackup")}
               </button>
             )}
             {onImportBackup && (
-              <label className="text-xs px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 cursor-pointer">
-                import backup
+              <label className="text-xs px-2.5 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900/70 hover:border-neutral-700 text-neutral-300 hover:text-neutral-100 cursor-pointer">
+                {tr("settings.importBackup")}
                 <input
                   type="file"
                   accept=".json"
@@ -587,7 +490,7 @@ export function SettingsPanel({
                   onChange={(e) => {
                     const f = e.currentTarget.files?.[0];
                     if (f && onImportBackup) {
-                      onImportBackup(f);
+                      void onImportBackup(f);
                       onClose();
                     }
                   }}
@@ -595,247 +498,34 @@ export function SettingsPanel({
               </label>
             )}
           </div>
-          <div className="flex gap-2">
+
+          <div className="flex items-center gap-2 ml-auto">
+            {isDirty && (
+              <button
+                type="button"
+                onClick={discard}
+                className="px-3 py-1.5 text-xs text-neutral-400 hover:text-neutral-100 hover:bg-neutral-800/80 rounded-lg"
+              >
+                {tr("settings.discardChanges")}
+              </button>
+            )}
             <button
+              type="button"
               onClick={onClose}
-              className="px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800 rounded"
+              className="px-3 py-1.5 text-xs sm:text-sm text-neutral-300 hover:bg-neutral-800 rounded-lg"
             >
-              cancel
+              {tr("common.cancel")}
             </button>
             <button
+              type="button"
               onClick={commit}
-              className="px-3 py-1.5 text-sm bg-emerald-600 hover:bg-emerald-500 text-white rounded"
+              className="px-4 py-1.5 text-xs sm:text-sm font-medium bg-gradient-to-br from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white rounded-lg shadow-md shadow-black/25"
             >
-              save
+              {tr("common.save")}
             </button>
           </div>
         </footer>
       </div>
     </div>
-  );
-}
-
-function RadioCard({
-  active,
-  title,
-  subtitle,
-  onClick,
-}: {
-  active: boolean;
-  title: string;
-  subtitle: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`text-left rounded-md border p-3 transition-colors ${
-        active
-          ? "border-emerald-600 bg-emerald-500/5"
-          : "border-neutral-800 bg-neutral-950 hover:border-neutral-700"
-      }`}
-    >
-      <p className="text-sm font-medium text-neutral-100">{title}</p>
-      <p className="text-xs text-neutral-500 mt-0.5">{subtitle}</p>
-    </button>
-  );
-}
-
-function LabeledInput({
-  label,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  placeholder?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="text-[11px] text-neutral-500 uppercase tracking-wider">{label}</span>
-      <input
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.currentTarget.value)}
-        className="mt-0.5 w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-sm text-neutral-100 focus:outline-none focus:border-neutral-600"
-      />
-    </label>
-  );
-}
-
-function LabeledSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <label className="block">
-      <span className="text-[11px] text-neutral-500 uppercase tracking-wider">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.currentTarget.value)}
-        className="mt-0.5 w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-sm text-neutral-100 focus:outline-none focus:border-neutral-600"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-// Multi-persona CRUD. Personas are user "characters" the chatter swaps
-// between — detective Volkov for noir RP, Aeron for fantasy, etc. The
-// active one (or the per-session override) is injected as <user> in the
-// anti-confab system prompt so the character knows who they're talking to.
-function PersonasSection({
-  personas,
-  activeId,
-  onChange,
-}: {
-  personas: UserPersona[];
-  activeId: string | undefined;
-  onChange: (next: UserPersona[], activeId: string) => void;
-}) {
-  function update(id: string, patch: Partial<UserPersona>): void {
-    const next = personas.map((p) => (p.id === id ? { ...p, ...patch } : p));
-    onChange(next, activeId ?? next[0]?.id ?? "default");
-  }
-
-  function add(): void {
-    // Stable, collision-resistant id from name + timestamp slug. Don't
-    // use crypto.randomUUID() here — id ends up in localStorage and JSON
-    // exports, so a short readable id is friendlier.
-    const id = `persona-${personas.length + 1}-${Math.random()
-      .toString(36)
-      .slice(2, 5)}`;
-    const next = [...personas, { id, name: "Untitled persona" }];
-    onChange(next, id);
-  }
-
-  function remove(id: string): void {
-    if (personas.length <= 1) return; // never empty the list
-    const next = personas.filter((p) => p.id !== id);
-    const newActive = activeId === id ? next[0].id : activeId ?? next[0].id;
-    onChange(next, newActive);
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-semibold text-neutral-200">Your personas</h3>
-        <button
-          onClick={add}
-          className="text-[11px] px-2 py-0.5 rounded border border-neutral-700 text-neutral-300 hover:border-neutral-600 hover:text-neutral-100"
-        >
-          + add persona
-        </button>
-      </div>
-      <p className="text-[11px] text-neutral-500 leading-relaxed mb-2">
-        Each persona is a user-character you can swap between per session. The
-        active one is what the character thinks they're talking to.
-      </p>
-      <div className="space-y-2">
-        {personas.map((p) => {
-          const isActive = p.id === activeId;
-          return (
-            <div
-              key={p.id}
-              className={`border rounded-md p-3 space-y-2 ${
-                isActive
-                  ? "border-emerald-700/60 bg-emerald-950/20"
-                  : "border-neutral-800 bg-neutral-950"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <input
-                    type="radio"
-                    name="active-persona"
-                    checked={isActive}
-                    onChange={() =>
-                      onChange(personas, p.id)
-                    }
-                    className="accent-emerald-500"
-                    title="Make this the default persona for new sessions"
-                  />
-                  <input
-                    type="text"
-                    value={p.name}
-                    onChange={(e) => update(p.id, { name: e.currentTarget.value })}
-                    placeholder="Persona name"
-                    className="flex-1 min-w-0 bg-neutral-900 border border-neutral-800 rounded px-2 py-0.5 text-sm text-neutral-100 focus:outline-none focus:border-neutral-600"
-                  />
-                </div>
-                {personas.length > 1 && (
-                  <button
-                    onClick={() => remove(p.id)}
-                    className="text-[11px] text-neutral-500 hover:text-red-400 px-1"
-                    title="Remove this persona"
-                  >
-                    remove
-                  </button>
-                )}
-              </div>
-              <textarea
-                value={p.description ?? ""}
-                onChange={(e) =>
-                  update(p.id, { description: e.currentTarget.value })
-                }
-                placeholder="A traveler visiting the coastal town for the week…"
-                rows={2}
-                className="w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-sm text-neutral-100 resize-y focus:outline-none focus:border-neutral-600"
-              />
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function NumInput({
-  label,
-  value,
-  onChange,
-  placeholder,
-  step,
-}: {
-  label: string;
-  value: number | undefined;
-  onChange: (v: number | undefined) => void;
-  placeholder?: string;
-  step?: number;
-}) {
-  return (
-    <label className="block">
-      <span className="text-[10px] text-neutral-500 uppercase tracking-wider">
-        {label}
-      </span>
-      <input
-        type="number"
-        step={step ?? "any"}
-        value={value ?? ""}
-        placeholder={placeholder}
-        onChange={(e) => {
-          const raw = e.currentTarget.value;
-          onChange(raw === "" ? undefined : Number(raw));
-        }}
-        className="mt-0.5 w-full bg-neutral-900 border border-neutral-800 rounded px-2 py-0.5 text-xs text-neutral-100 focus:outline-none focus:border-neutral-600"
-      />
-    </label>
   );
 }

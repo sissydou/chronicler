@@ -6,10 +6,16 @@
 // Checking at setup time turns both into a visible message before the first
 // message is sent.
 
-import { extractErrorDetail, friendlyProviderError } from "./errors";
+import { extractErrorDetail, friendlyProviderError, isUnreachable } from "./errors";
 import { proxyFetch } from "./index";
 
-export type OllamaProbe = { ok: true; models: string[] } | { ok: false; reason: string };
+// `reason` remains a human-readable diagnostic for non-UI callers. The UI
+// uses the code and original details so a locale change needs no new request.
+export type OllamaProbe =
+  | { ok: true; models: string[] }
+  | { ok: false; reason: string; code: "cancelled" }
+  | { ok: false; reason: string; code: "invalidAddress" }
+  | { ok: false; reason: string; code: "unreachable" | "checkFailed"; url: string; detail: string };
 
 /** The Ollama host root, whether the user typed ".../", ".../v1" or the bare host. */
 export function ollamaRoot(baseUrl: string): string {
@@ -19,19 +25,25 @@ export function ollamaRoot(baseUrl: string): string {
 /** List installed models. Never throws; failure is reported as a readable reason. */
 export async function probeOllama(baseUrl: string, signal?: AbortSignal): Promise<OllamaProbe> {
   const root = ollamaRoot(baseUrl);
-  if (!/^https?:\/\/\S+$/i.test(root)) return { ok: false, reason: "Enter the address of your Ollama server, e.g. http://host.docker.internal:11434" };
+  if (!/^https?:\/\/\S+$/i.test(root)) return { ok: false, code: "invalidAddress", reason: "Enter the address of your Ollama server, e.g. http://host.docker.internal:11434" };
   try {
     const res = await proxyFetch({ target_url: `${root}/api/tags`, method: "GET", signal });
     const text = await res.text();
     if (!res.ok) {
-      return { ok: false, reason: friendlyProviderError({ label: "Ollama", status: res.status, detail: extractErrorDetail(text), baseUrl: root }) };
+      const context = { label: "Ollama", status: res.status, detail: extractErrorDetail(text), baseUrl: root };
+      return {
+        ok: false, reason: friendlyProviderError(context), url: root,
+        code: isUnreachable(context) ? "unreachable" : "checkFailed",
+        detail: `HTTP ${res.status}${context.detail ? `: ${context.detail}` : ""}`,
+      };
     }
     const data = JSON.parse(text) as { models?: Array<{ name?: unknown }> };
     const models = (data.models ?? []).map((m) => (typeof m.name === "string" ? m.name : "")).filter(Boolean);
     return { ok: true, models };
   } catch (e) {
-    if (e instanceof Error && e.name === "AbortError") return { ok: false, reason: "cancelled" };
-    return { ok: false, reason: `Couldn't check Ollama at ${root}: ${e instanceof Error ? e.message : String(e)}` };
+    if (e instanceof Error && e.name === "AbortError") return { ok: false, code: "cancelled", reason: "cancelled" };
+    const detail = e instanceof Error ? e.message : String(e);
+    return { ok: false, code: "checkFailed", url: root, detail, reason: `Couldn't check Ollama at ${root}: ${detail}` };
   }
 }
 

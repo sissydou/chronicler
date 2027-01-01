@@ -1,7 +1,7 @@
 // Orchestrator types — the policy layer between chat UI and YantrikDB.
 
 import { limit } from "../limits";
-import type { RecallResult, Tier } from "../yantrikdb/types";
+import type { RecallResult, Tier } from "../memory/types";
 
 /** An image the player shared. The bytes live in IndexedDB (never in the turn,
  *  which is stored in localStorage); the turn keeps only this reference and the

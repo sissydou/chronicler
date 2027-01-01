@@ -4,6 +4,7 @@ import * as JsxRuntime from "react/jsx-runtime";
 import App from "./App";
 import { initTheme } from "./lib/ui/theme";
 import { bootSync } from "./lib/storage/sync";
+import { I18nProvider } from "./lib/i18n";
 
 // Expose React + jsx-runtime to out-of-tree Grimoire plugins.
 // Plugins compiled by the server-side bundler get their `react` imports
@@ -24,7 +25,9 @@ void (async () => {
   await bootSync({ timeoutMs: 4000 });
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
-      <App />
+      <I18nProvider>
+        <App />
+      </I18nProvider>
     </React.StrictMode>,
   );
 })();

@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Danger zone — irreversible reset actions. Hidden behind a "show"
 // toggle so the buttons aren't a one-misclick foot-gun. Each action
 // requires typing a confirmation phrase before it'll fire.
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export function DangerZone({ client, onWiped }: Props) {
+  const { t: tr } = useI18n();
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState<null | "memories" | "localStorage">(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -31,7 +33,7 @@ export function DangerZone({ client, onWiped }: Props) {
 
   async function wipeMemories() {
     if (memoriesConfirm !== "WIPE") {
-      alert(`Type WIPE in the confirmation box to proceed.`);
+      alert(tr("dangerZone.typeWipeInTheConfirmationBox"));
       return;
     }
     setBusy("memories");
@@ -41,11 +43,11 @@ export function DangerZone({ client, onWiped }: Props) {
       const forgotten = await client.wipeAllMemories({
         onProgress: (done, total) => setProgress({ done, total }),
       });
-      setFeedback(`✓ Forgot ${forgotten} memories. Reload the page to see a clean state.`);
+      setFeedback(tr("dangerZone.forgotMemoriesReloadThePageTo", { forgotten }));
       setMemoriesConfirm("");
       onWiped?.();
     } catch (e) {
-      setFeedback(`✗ Wipe failed: ${e instanceof Error ? e.message : String(e)}`);
+      setFeedback(tr("dangerZone.wipeFailed", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setBusy(null);
       // Leave progress visible so the user can see "564/564".
@@ -54,7 +56,7 @@ export function DangerZone({ client, onWiped }: Props) {
 
   function wipeLocalStorage() {
     if (localConfirm !== "RESET") {
-      alert(`Type RESET in the confirmation box to proceed.`);
+      alert(tr("dangerZone.typeResetInTheConfirmationBox"));
       return;
     }
     if (typeof localStorage === "undefined") return;
@@ -68,7 +70,7 @@ export function DangerZone({ client, onWiped }: Props) {
       }
     }
     setFeedback(
-      `✓ Cleared ${count} local settings keys. Reload the page to start fresh.`
+      tr("dangerZone.clearedLocalSettingsKeysReloadThe", { count })
     );
     setLocalConfirm("");
     setBusy(null);
@@ -78,10 +80,9 @@ export function DangerZone({ client, onWiped }: Props) {
     <section className="space-y-2">
       <header className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-medium text-rose-300">Danger zone</h3>
+          <h3 className="text-sm font-medium text-rose-300">{tr("dangerZone.dangerZone")}</h3>
           <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
-            Irreversible reset actions. Hidden by default so a misclick can't
-            wipe your data.
+            {tr("dangerZone.irreversibleResetActionsHiddenByDefault")}
           </p>
         </div>
         <button
@@ -89,7 +90,7 @@ export function DangerZone({ client, onWiped }: Props) {
           onClick={() => setShown(!shown)}
           className="rounded border border-neutral-700 hover:border-neutral-500 px-2.5 py-1 text-[11px] text-neutral-300"
         >
-          {shown ? "hide" : "show"}
+          {shown ? tr("crossModelResultsSection.hide") : tr("crossModelResultsSection.show")}
         </button>
       </header>
 
@@ -97,12 +98,11 @@ export function DangerZone({ client, onWiped }: Props) {
         <div className="space-y-3 text-[12px]">
           <div className="rounded-md border border-rose-900/60 bg-rose-950/20 p-3 space-y-2">
             <header>
-              <h4 className="font-medium text-rose-200">Wipe YantrikDB</h4>
+              <h4 className="font-medium text-rose-200">{tr("dangerZone.wipeYantrikdb")}</h4>
               <p className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
-                Forgets every memory — all characters, all sessions, lorebook,
-                preferences, world facts. Plugins installed in
+                {tr("dangerZone.forgetsEveryMemoryAllCharactersAll")}
                 <code className="mx-1 text-emerald-400">~/.chronicler/plugins/</code>
-                are NOT affected.
+                {tr("dangerZone.areNotAffected")}
               </p>
             </header>
             <div className="flex items-center gap-2">
@@ -110,7 +110,7 @@ export function DangerZone({ client, onWiped }: Props) {
                 type="text"
                 value={memoriesConfirm}
                 onChange={(e) => setMemoriesConfirm(e.target.value)}
-                placeholder="type WIPE"
+                placeholder={tr("dangerZone.typeWipe")}
                 disabled={busy !== null}
                 className="flex-1 rounded bg-neutral-900 border border-neutral-700 px-2 py-1 font-mono text-[11px] disabled:opacity-50"
               />
@@ -120,28 +120,22 @@ export function DangerZone({ client, onWiped }: Props) {
                 disabled={busy !== null || memoriesConfirm !== "WIPE"}
                 className="rounded bg-rose-700 hover:bg-rose-600 text-white px-3 py-1 text-[11px] font-medium disabled:bg-neutral-700 disabled:text-neutral-500"
               >
-                {busy === "memories" ? "wiping…" : "wipe memories"}
+                {busy === "memories" ? tr("dangerZone.wiping") : tr("dangerZone.wipeMemories")}
               </button>
             </div>
             {busy === "memories" && progress && (
               <p className="text-[11px] text-neutral-400 font-mono">
                 {progress.done}
-                {progress.total > 0 && ` / ${progress.total}`} forgotten
+                {progress.total > 0 && ` / ${progress.total}`} {tr("dangerZone.forgotten")}
               </p>
             )}
           </div>
 
           <div className="rounded-md border border-rose-900/60 bg-rose-950/20 p-3 space-y-2">
             <header>
-              <h4 className="font-medium text-rose-200">Reset local settings</h4>
+              <h4 className="font-medium text-rose-200">{tr("dangerZone.resetLocalSettings")}</h4>
               <p className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
-                Clears every localStorage key under <code>chronicler.*</code> —
-                persona, providers, sessions, MCP server registry, per-character
-                gating, intensity, identity notes. Plugin storage and YantrikDB
-                memories are not affected. If the Chronicler storage server is in
-                use, your chats are removed there too — otherwise they would come
-                back on the next reload. The server keeps a recoverable copy of
-                each removed item in its data folder.
+                {tr("dangerZone.clearsEveryLocalstorageKeyUnder")} <code>chronicler.*</code> {tr("dangerZone.personaProvidersSessionsMcpServerRegistry")}
               </p>
             </header>
             <div className="flex items-center gap-2">
@@ -149,7 +143,7 @@ export function DangerZone({ client, onWiped }: Props) {
                 type="text"
                 value={localConfirm}
                 onChange={(e) => setLocalConfirm(e.target.value)}
-                placeholder="type RESET"
+                placeholder={tr("dangerZone.typeReset")}
                 disabled={busy !== null}
                 className="flex-1 rounded bg-neutral-900 border border-neutral-700 px-2 py-1 font-mono text-[11px] disabled:opacity-50"
               />
@@ -159,7 +153,7 @@ export function DangerZone({ client, onWiped }: Props) {
                 disabled={busy !== null || localConfirm !== "RESET"}
                 className="rounded bg-rose-700 hover:bg-rose-600 text-white px-3 py-1 text-[11px] font-medium disabled:bg-neutral-700 disabled:text-neutral-500"
               >
-                reset settings
+                {tr("dangerZone.resetSettings")}
               </button>
             </div>
           </div>

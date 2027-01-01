@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Arcs tab — cross-session narrative arcs surfaced from clustered canon.
 //
 // Each arc card shows: title, derived status badge (active/paused/
@@ -53,6 +54,7 @@ export function ArcInspector({
   onClearOverride,
   onJumpToMemory,
 }: Props) {
+  const { t: tr } = useI18n();
   const [filter, setFilter] = useState<Filter>("all");
 
   // Apply overrides: override status > derived status. Archived hides
@@ -108,49 +110,49 @@ export function ArcInspector({
     <div className="flex h-full flex-col">
       <header className="px-4 py-3 border-b border-neutral-800">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-neutral-100">Arcs</h2>
+          <h2 className="text-sm font-semibold text-neutral-100">{tr("arc.arcs")}</h2>
           {counts.abandoned > 0 && (
             <span
               className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-700/60 text-rose-50"
-              title={`${counts.abandoned} arcs untouched for 14+ days`}
+              title={tr("arc.arcsUntouchedFor14Days", { count: counts.abandoned })}
             >
-              {counts.abandoned} abandoned
+              {counts.abandoned} {tr("arc.abandoned")}
             </span>
           )}
         </div>
         <p className="text-xs text-neutral-500 mt-0.5">
-          Narrative threads clustered across sessions by who and when.
+          {tr("arc.narrativeThreadsClusteredAcrossSessionsBy")}
         </p>
       </header>
 
       <div className="px-3 py-2 border-b border-neutral-800 flex gap-1 text-xs flex-wrap">
         <Chip
           active={filter === "all"}
-          label={`All ${counts.total - counts.archived}`}
+          label={tr("arc.all", { count: counts.total - counts.archived })}
           onClick={() => setFilter("all")}
         />
         <Chip
           active={filter === "active"}
-          label={`Active ${counts.active}`}
+          label={tr("arc.active", { count: counts.active })}
           tone="active"
           onClick={() => setFilter("active")}
         />
         <Chip
           active={filter === "paused"}
-          label={`Paused ${counts.paused}`}
+          label={tr("arc.paused", { count: counts.paused })}
           tone="paused"
           onClick={() => setFilter("paused")}
         />
         <Chip
           active={filter === "abandoned"}
-          label={`Abandoned ${counts.abandoned}`}
+          label={tr("arc.abandoned2", { count: counts.abandoned })}
           tone="abandoned"
           onClick={() => setFilter("abandoned")}
         />
         {counts.archived > 0 && (
           <Chip
             active={filter === "archived"}
-            label={`Archived ${counts.archived}`}
+            label={tr("arc.archived", { count: counts.archived })}
             onClick={() => setFilter("archived")}
           />
         )}
@@ -186,6 +188,7 @@ function ArcCard({
   onClearOverride: (id: string) => void;
   onJumpToMemory?: (rid: string) => void;
 }) {
+  const { t: tr, shortDate } = useI18n();
   const pinned = override?.status === "pinned";
   const recent = arc.members[0];
   const moreCount = Math.max(0, arc.members.length - 1);
@@ -199,17 +202,17 @@ function ArcCard({
         <span
           className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${statusPill[arc.status]}`}
         >
-          {arc.status}
+          {tr(`badge.${arc.status}`)}
         </span>
         {override && (
           <span
             className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${overridePill[override.status]}`}
           >
-            {override.status}
+            {tr(`badge.${override.status}`)}
           </span>
         )}
         <span className="text-[10px] text-neutral-500 font-mono ml-auto">
-          {arc.members.length} memor{arc.members.length === 1 ? "y" : "ies"} · {shortDate(arc.last_touched_at)}
+          {tr("arc.memoryCount", { count: arc.members.length })} · {shortDate(arc.last_touched_at)}
         </span>
       </div>
       <h3 className="text-sm font-semibold text-neutral-100 mt-2 leading-snug">
@@ -218,13 +221,13 @@ function ArcCard({
       {recent && (
         <div className="mt-1.5 text-[12px] text-neutral-400 leading-snug">
           <span className="text-neutral-500 text-[10px] uppercase tracking-wider mr-1">
-            recent:
+            {tr("arc.recent")}
           </span>
           <button
             onClick={() => recent.rid && onJumpToMemory?.(recent.rid)}
             disabled={!onJumpToMemory}
             className="hover:text-neutral-200 disabled:hover:text-neutral-400 text-left"
-            title={onJumpToMemory ? `Jump to ${recent.rid}` : recent.rid}
+            title={onJumpToMemory ? tr("arc.jumpTo", { rid: recent.rid }) : recent.rid}
           >
             {recent.text.slice(0, 140)}
             {recent.text.length > 140 ? "…" : ""}
@@ -233,7 +236,7 @@ function ArcCard({
       )}
       {moreCount > 0 && (
         <p className="text-[10px] text-neutral-600 mt-1 font-mono">
-          + {moreCount} more memor{moreCount === 1 ? "y" : "ies"}
+          {tr("arc.olderMemories", { count: moreCount })}
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -241,36 +244,36 @@ function ArcCard({
           <button
             onClick={() => onAction(arc.id, "pinned")}
             className="text-[11px] px-2 py-0.5 rounded bg-violet-700/50 hover:bg-violet-700 text-violet-100"
-            title="Keep this arc at the top of the list"
+            title={tr("arc.keepThisArcAtTheTop")}
           >
-            pin
+            {tr("arc.pin")}
           </button>
         )}
         {arc.status !== "resolved" && override?.status !== "resolved" && (
           <button
             onClick={() => onAction(arc.id, "resolved")}
             className="text-[11px] px-2 py-0.5 rounded bg-emerald-700/50 hover:bg-emerald-700 text-emerald-100"
-            title="Mark this arc as resolved"
+            title={tr("arc.markThisArcAsResolved")}
           >
-            resolve
+            {tr("arc.resolve")}
           </button>
         )}
         {override?.status !== "archived" && (
           <button
             onClick={() => onAction(arc.id, "archived")}
             className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-red-900 text-neutral-300 ml-auto"
-            title="Archive this arc"
+            title={tr("arc.archiveThisArc")}
           >
-            archive
+            {tr("arc.archive")}
           </button>
         )}
         {override && (
           <button
             onClick={() => onClearOverride(arc.id)}
             className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-400"
-            title="Undo this override"
+            title={tr("arc.undoThisOverride")}
           >
-            reset
+            {tr("common.reset")}
           </button>
         )}
       </div>
@@ -279,18 +282,17 @@ function ArcCard({
 }
 
 function EmptyState({ filter, total }: { filter: Filter; total: number }) {
+  const { t: tr } = useI18n();
   if (total === 0) {
     return (
       <p className="text-xs text-neutral-600 italic px-2 py-8 text-center leading-relaxed">
-        No arcs yet. As canon accumulates around recurring characters,
-        places, or conflicts, they'll cluster into arcs here. Active arcs
-        feed into the session recap.
+        {tr("arc.noArcsYetAsCanonAccumulates")}
       </p>
     );
   }
   return (
     <p className="text-xs text-neutral-600 italic px-2 py-8 text-center">
-      Nothing in "{filter}". Switch to "All" to see everything.
+      {tr("arc.nothingIn")}{filter}{tr("arc.switchToAllToSeeEverything")}
     </p>
   );
 }
@@ -316,16 +318,4 @@ function Chip({
       {label}
     </button>
   );
-}
-
-function shortDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const diffDays = Math.round(
-    (Date.now() - d.getTime()) / (24 * 3600 * 1000)
-  );
-  if (diffDays === 0) return "today";
-  if (diffDays === 1) return "1d ago";
-  if (diffDays < 30) return `${diffDays}d ago`;
-  return d.toLocaleDateString();
 }

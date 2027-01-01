@@ -7,12 +7,12 @@
 // the real YantrikDB endpoint. For tests and isolated dev, InMemoryTransport
 // (see ./memory-transport.ts) is swapped in instead.
 
+import type { MemoryService, MemoryStore, SkillStore, SurfacedSkill } from "../memory/service";
 import type {
   ChroniclerMetadata,
   RecallQuery,
   RecallResponse,
   RememberInput,
-  Tier,
 } from "./types";
 
 export interface YantrikDBTransport {
@@ -290,7 +290,7 @@ export function newOperationId(prefix = "op"): string {
   return `${prefix}-${rand}-${opCounter}`;
 }
 
-export class YantrikClient {
+export class YantrikClient implements MemoryService, MemoryStore, SkillStore {
   constructor(private transport: YantrikDBTransport) {}
 
   async remember(input: RememberInput): Promise<{ rid: string }> {
@@ -741,6 +741,21 @@ export class YantrikClient {
     );
   }
 
+  async upcomingTriggers(namespace: string): Promise<string[]> {
+    const parsed = parseMaybeWrapped(await this.temporalUpcoming(namespace));
+    const items = Array.isArray(parsed) ? parsed : parsed?.triggers;
+    if (!Array.isArray(items)) return [];
+    const texts = items.map((item) => typeof item === "string" ? item : item?.text);
+    return texts.filter((text): text is string => typeof text === "string" && text.length > 0);
+  }
+
+  async pendingConflictCount(namespace: string): Promise<number> {
+    const parsed = parseMaybeWrapped(await this.conflictPending(namespace));
+    if (Array.isArray(parsed)) return parsed.length;
+    if (Array.isArray(parsed?.conflicts)) return parsed.conflicts.length;
+    return typeof parsed?.count === "number" ? parsed.count : 0;
+  }
+
   /** Open threads — memory-grounded narrative continuity items. Returns a
    *  normalized list (kind, text, source rid, importance, last_seen_at,
    *  entities) for the ThreadsInspector. Falls back to empty on any
@@ -1005,17 +1020,7 @@ export class YantrikClient {
   async skillSurface(
     query: string,
     opts: { applies_to?: string[]; top_k?: number } = {}
-  ): Promise<
-    Array<{
-      skill_id: string;
-      body: string;
-      skill_type: string;
-      applies_to: string[];
-      score?: number;
-      success_rate?: number;
-      uses?: number;
-    }>
-  > {
+  ): Promise<SurfacedSkill[]> {
     try {
       const res = await this.transport.call("skill", {
         action: "surface",
@@ -1134,6 +1139,7 @@ export class YantrikClient {
 // --- Helpers ---
 
 function parseMaybeWrapped(res: unknown): Record<string, unknown> | unknown[] | null {
+  if (typeof res !== "object" || res === null) return null;
   const r = res as { result?: unknown };
   if (typeof r.result === "string") {
     try {
@@ -1142,97 +1148,13 @@ function parseMaybeWrapped(res: unknown): Record<string, unknown> | unknown[] | 
       return null;
     }
   }
-  if (typeof res === "object" && res !== null) {
-    return res as Record<string, unknown>;
-  }
-  return null;
+  return res as Record<string, unknown>;
 }
 
-// --- Tier-aware convenience helpers ---
-import { TIER_DEFAULTS } from "./types";
-
-export function rememberAsReflex(
-  text: string,
-  sessionId: string,
-  extra: Partial<ChroniclerMetadata> = {}
-): RememberInput {
-  return {
-    text,
-    importance: TIER_DEFAULTS.reflex.importance,
-    certainty: TIER_DEFAULTS.reflex.certainty,
-    source: TIER_DEFAULTS.reflex.source,
-    namespace: `session:${sessionId}`,
-    metadata: {
-      tier: "reflex" as Tier,
-      canonical_status: "canon",
-      visible_to: extra.visible_to ?? ["*"],
-      session_id: sessionId,
-      ...extra,
-    },
-  };
-}
-
-export function rememberAsHeuristic(
-  text: string,
-  sessionId: string,
-  extra: Partial<ChroniclerMetadata> = {}
-): RememberInput {
-  return {
-    text,
-    importance: TIER_DEFAULTS.heuristic.importance,
-    certainty: TIER_DEFAULTS.heuristic.certainty,
-    source: TIER_DEFAULTS.heuristic.source,
-    namespace: extra.character_id
-      ? `character:${extra.character_id}`
-      : `session:${sessionId}`,
-    metadata: {
-      tier: "heuristic" as Tier,
-      canonical_status: "canon",
-      visible_to: extra.visible_to ?? ["*"],
-      session_id: sessionId,
-      reinforcement_count: 0,
-      first_reinforced_in_session: sessionId,
-      ...extra,
-    },
-  };
-}
-
-export function rememberAsCanon(
-  text: string,
-  sessionId: string,
-  extra: Partial<ChroniclerMetadata> = {}
-): RememberInput {
-  // Namespace precedence: character > world > session.
-  // Character-scoped facts (relationships, secrets, per-character state)
-  // must live in character:<id> so retrieval scoped to a character picks
-  // them up. World namespace is for shared lore (visible_to=["*"]).
-  return {
-    text,
-    importance: TIER_DEFAULTS.canon.importance,
-    certainty: TIER_DEFAULTS.canon.certainty,
-    source: TIER_DEFAULTS.canon.source,
-    namespace: extra.character_id
-      ? `character:${extra.character_id}`
-      : extra.world_id
-      ? `world:${extra.world_id}`
-      : `session:${sessionId}`,
-    metadata: {
-      tier: "canon" as Tier,
-      canonical_status: "canon",
-      visible_to: extra.visible_to ?? ["*"],
-      session_id: sessionId,
-      promotion_history: [
-        {
-          at: new Date().toISOString(),
-          from_tier: "canon",
-          to_tier: "canon",
-          reason: "imported_seed",
-        },
-      ],
-      ...extra,
-    },
-  };
-}
+// Tier-aware helpers historically lived in this adapter module. Re-export them
+// for compatibility while the policy implementation now lives outside the
+// transport-specific client.
+export { rememberAsReflex, rememberAsHeuristic, rememberAsCanon } from "../memory/policy";
 
 // Export a default module for easy construction from config.
 export function makeClient(opts: {

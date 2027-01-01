@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // In-chat search overlay. Cmd/Ctrl+F opens a small bar above the chat that
 // substring-matches across current-session turns and (optionally) all
 // stored sessions. Saga task #33.
@@ -30,6 +31,7 @@ export function ChatSearch({
   onJumpToTurn,
   onJumpToSession,
 }: Props) {
+  const { t: tr } = useI18n();
   const [q, setQ] = useState("");
   const [allSessions, setAllSessions] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -87,7 +89,7 @@ export function ChatSearch({
       <div className="bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl px-3 py-2">
         <div className="flex items-center gap-2">
           <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-semibold">
-            search
+            {tr("chatSearch.search")}
           </span>
           <input
             ref={inputRef}
@@ -102,7 +104,7 @@ export function ChatSearch({
                 onClose();
               }
             }}
-            placeholder="find in chat (Enter to step, Shift+Enter back, Esc close)"
+            placeholder={tr("chatSearch.findInChatEnterToStep")}
             className="flex-1 bg-neutral-950 border border-neutral-800 rounded px-2.5 py-1 text-sm text-neutral-100 focus:outline-none focus:border-neutral-600"
           />
           <label className="flex items-center gap-1 text-[11px] text-neutral-400 cursor-pointer">
@@ -111,18 +113,18 @@ export function ChatSearch({
               checked={allSessions}
               onChange={(e) => setAllSessions(e.currentTarget.checked)}
             />
-            all sessions
+            {tr("chatSearch.allSessions")}
           </label>
           <span className="text-[11px] text-neutral-500 font-mono w-[64px] text-right">
             {hits.length === 0
-              ? q.trim() ? "0 matches" : ""
+              ? q.trim() ? tr("chatSearch.0Matches") : ""
               : `${activeIdx + 1} / ${hits.length}`}
           </span>
           <button
             onClick={() => step(-1)}
             className="w-6 h-6 flex items-center justify-center rounded text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-30"
             disabled={hits.length === 0}
-            title="previous match (Shift+Enter)"
+            title={tr("chatSearch.previousMatchShiftEnter")}
           >
             ‹
           </button>
@@ -130,14 +132,14 @@ export function ChatSearch({
             onClick={() => step(1)}
             className="w-6 h-6 flex items-center justify-center rounded text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-30"
             disabled={hits.length === 0}
-            title="next match (Enter)"
+            title={tr("chatSearch.nextMatchEnter")}
           >
             ›
           </button>
           <button
             onClick={onClose}
             className="w-6 h-6 flex items-center justify-center rounded text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
-            title="close (Esc)"
+            title={tr("chatSearch.closeEsc")}
           >
             ✕
           </button>

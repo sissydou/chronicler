@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Settings → Storage. Where your chats live and whether they are safe.
 
 import { useEffect, useState } from "react";
@@ -23,6 +24,7 @@ export function useSyncStatus(): SyncStatus | null {
 }
 
 export function StorageSection() {
+  const { t: tr, locale } = useI18n();
   const status = useSyncStatus();
   const [info, setInfo] = useState<ServerInfo | null>(null);
   const [images, setImages] = useState<{ count: number; bytes: number } | null>(null);
@@ -46,46 +48,43 @@ export function StorageSection() {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-neutral-200 mb-2">Storage</h3>
+      <h3 className="text-sm font-semibold text-neutral-200 mb-2">{tr("storageSection.storage")}</h3>
       <div className="border border-neutral-800 rounded-md p-3 bg-neutral-950 space-y-2">
         {!syncAvailable() ? (
           <p className="text-[12px] text-neutral-400 leading-relaxed">
-            Your chats are stored only in this browser (no Chronicler storage server was found — this is normal in
-            development mode). They can be lost if you clear this site's data. Use <em>Export backup</em> regularly.
+            {tr("storageSection.yourChatsAreStoredOnlyIn")} <em>{tr("storageSection.exportBackup")}</em> {tr("storageSection.regularly")}
           </p>
         ) : (
           <>
             <p className="text-[12px] text-neutral-300 leading-relaxed">
-              Chats, characters and scene state are copied to the Chronicler server a moment after every change, so
-              clearing your browser's data does not lose them. API keys and other settings that hold secrets stay in
-              this browser only.
+              {tr("storageSection.chatsCharactersAndSceneStateAre")}
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
               <span className={status?.state === "offline" || status?.state === "error" ? "text-amber-300" : "text-emerald-300"}>
                 {status?.state === "syncing"
-                  ? "● saving…"
+                  ? tr("storageSection.saving")
                   : status?.state === "offline"
-                  ? `● server unreachable — ${status.pending} change${status.pending === 1 ? "" : "s"} kept on this device`
+                  ? tr("storageSection.offlineChanges", { count: status.pending })
                   : status && status.pending > 0
-                  ? `● ${status.pending} change${status.pending === 1 ? "" : "s"} waiting to save`
-                  : "● everything is saved"}
+                  ? tr("storageSection.pendingChanges", { count: status.pending })
+                  : tr("storageSection.everythingIsSaved")}
               </span>
-              {status?.lastSyncAt && <span className="text-neutral-500">last sync {new Date(status.lastSyncAt).toLocaleTimeString()}</span>}
+              {status?.lastSyncAt && <span className="text-neutral-500">{tr("storageSection.lastSync")} {new Date(status.lastSyncAt).toLocaleTimeString(locale)}</span>}
               {status && status.notCached > 0 && (
-                <span className="text-neutral-500" title="Older chats are kept on the server and loaded when opened">
-                  {status.notCached} older chat{status.notCached === 1 ? "" : "s"} kept on the server only
+                <span className="text-neutral-500" title={tr("storageSection.olderChatsAreKeptOnThe")}>
+                  {tr("storageSection.olderChats", { count: status.notCached })}
                 </span>
               )}
               {status && status.conflicts > 0 && (
-                <span className="text-amber-300" title="Both this browser and the server had different versions; the loser is kept in the server's conflicts folder">
-                  {status.conflicts} conflict{status.conflicts === 1 ? "" : "s"} resolved (nothing lost)
+                <span className="text-amber-300" title={tr("storageSection.bothThisBrowserAndTheServer")}>
+                  {tr("storageSection.resolvedConflicts", { count: status.conflicts })}
                 </span>
               )}
             </div>
             {info && (
               <p className="text-[11px] text-neutral-500 leading-relaxed">
-                On the server: {info.keys} items, {mb(info.bytes)}
-                {images ? `, including ${images.count} image${images.count === 1 ? "" : "s"} (${mb(images.bytes)})` : ""}. Folder:{" "}
+                {tr("storageSection.onTheServer")} {info.keys} {tr("storageSection.items")} {mb(info.bytes)}
+                {images ? tr("storageSection.images", { count: images.count, size: mb(images.bytes) }) : ""}{tr("storageSection.folder")}{" "}
                 <code className="text-neutral-400">{info.dir}</code>
               </p>
             )}
@@ -101,7 +100,7 @@ export function StorageSection() {
               }}
               className="rounded-md border border-neutral-700 hover:border-emerald-500/60 px-3 py-1 text-xs text-neutral-200 disabled:opacity-50"
             >
-              {busy ? "Syncing…" : "Sync now"}
+              {busy ? tr("storageSection.syncing") : tr("storageSection.syncNow")}
             </button>
           </>
         )}

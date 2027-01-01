@@ -49,11 +49,13 @@ Both are multi-platform (linux/amd64 + linux/arm64) and rebuilt on every push to
 ## First-run in the app
 
 1. **Settings → Your persona** — set your user name and (optionally) a short description.
-2. **Settings → Providers** — add Ollama (local), OpenAI-compat (nano-gpt / OpenRouter / local endpoints), Anthropic, or Gemini with a model name. For Qwen3-family Ollama models, check "disable thinking" — massive latency cut.
+2. **Settings → Providers** — add Ollama (local), OpenCode Go, OpenAI-compat (nano-gpt / OpenRouter / local endpoints), Anthropic, or Gemini with a model name. For Qwen3-family Ollama models, check "disable thinking" — massive latency cut.
 3. **Settings → Extraction provider** (optional) — small/fast model for background fact extraction. **Use 7B or larger** (e.g. `qwen2.5:7b`). Measured 2026-08-04: at 1.5B the extractor cannot reliably follow fact-attribution rules and will write the user's facts as facts about the character — e.g. storing *"Ren's birthday is April 2nd"* when April 2nd is yours and the character merely repeated it back. 7B and 9B attribute correctly. A structural filter catches the worst artifacts regardless of model, but it cannot repair a confidently mis-attributed fact.
 4. **Settings → Proactive messages** — off by default; `passive` lets the character take initiative when urges accumulate and you've been idle.
 5. **+ card** to import a v2/v3 character card (.png or .json), or **demo: Ren** to try the built-in character.
 6. Type and send. First reply takes a beat while memories seed; subsequent turns stream.
+
+**OpenCode Go (experimental):** Choose it in the wizard or **Settings → LLM providers → add provider**. Browse the public Go chat catalog without a key, or keep `glm-5.3-flash`. Enter your OpenCode API key, test the connection in Settings and save. The preset uses the Go subscription endpoint, not the pay-as-you-go endpoint. [Go requires coding-agent traffic](https://opencode.ai/docs/console/go/), so roleplay requests may be rejected. Selecting a hosted provider sends prompts, including any background tasks assigned to it, to that service.
 
 ### My character never replies
 

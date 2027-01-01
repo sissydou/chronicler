@@ -84,7 +84,6 @@ export class InMemoryTransport implements YantrikDBTransport {
       case "trigger":
       case "category":
       case "stats":
-      case "correct":
         return { result: JSON.stringify({ status: "ok" }) };
       default:
         return { result: JSON.stringify({ status: "ok" }) };

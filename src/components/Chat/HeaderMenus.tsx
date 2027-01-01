@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Header popovers: a live theme switcher and a "more" overflow menu.
 //
 // The theme menu is a popover rather than a modal on purpose — a modal dims
@@ -34,6 +35,7 @@ const CHIP =
   "text-xs rounded-lg border border-neutral-700/70 bg-neutral-900/40 hover:border-emerald-500/60 text-neutral-300 hover:text-neutral-100 px-2.5 py-1.5 flex items-center gap-1.5";
 
 export function ThemeMenu() {
+  const { t: tr, localize } = useI18n();
   const { open, setOpen, ref } = usePopover();
   const [active, setActive] = useState(getStoredThemeId);
   const current = THEMES.find((t) => t.id === active) ?? THEMES[0];
@@ -51,7 +53,7 @@ export function ThemeMenu() {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="true"
         aria-expanded={open}
-        title="Change theme"
+        title={tr("header.changeTheme")}
       >
         <span
           className="w-3.5 h-3.5 rounded-full border border-white/20"
@@ -60,7 +62,7 @@ export function ThemeMenu() {
           }}
           aria-hidden="true"
         />
-        <span className="hidden sm:inline">{current.name}</span>
+        <span className="hidden sm:inline">{localize(`theme.${current.id}.name`, current.name)}</span>
       </button>
       {open && (
         <div
@@ -68,7 +70,7 @@ export function ThemeMenu() {
           className="absolute right-0 top-full mt-2 w-[280px] rounded-xl border border-neutral-700 bg-neutral-900 shadow-2xl shadow-black/40 p-2 z-40"
         >
           <p className="px-2 pt-1 pb-2 text-[10px] uppercase tracking-wider text-neutral-500">
-            Theme
+            {tr("settings.theme")}
           </p>
           <div className="grid grid-cols-2 gap-1.5">
             {THEMES.map((t) => {
@@ -95,8 +97,8 @@ export function ThemeMenu() {
                     <span className="w-5 h-3 rounded-sm" style={{ background: t.swatch[2] }} />
                   </div>
                   <div className="mt-1.5 flex items-center justify-between">
-                    <span className="text-xs font-medium text-neutral-100">{t.name}</span>
-                    <span className="text-[9px] text-neutral-500">{t.mode}</span>
+                    <span className="text-xs font-medium text-neutral-100">{localize(`theme.${t.id}.name`, t.name)}</span>
+                    <span className="text-[9px] text-neutral-500">{tr(`theme.mode.${t.mode}`)}</span>
                   </div>
                 </button>
               );
@@ -121,6 +123,7 @@ export function MoreMenu({
   onOpenHelp: () => void;
   onOpenAudit: () => void;
 }) {
+  const { t: tr } = useI18n();
   const { open, setOpen, ref } = usePopover();
   const item =
     "w-full text-left px-3 py-2 text-xs text-neutral-200 flex items-center gap-2.5 cursor-pointer";
@@ -133,8 +136,8 @@ export function MoreMenu({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label="More actions"
-        title="More"
+        aria-label={tr("header.moreActions")}
+        title={tr("header.more")}
       >
         ⋯
       </button>
@@ -147,7 +150,7 @@ export function MoreMenu({
               until a file is chosen, otherwise unmounting the input would
               drop the change event. */}
           <label className={item}>
-            <span aria-hidden="true">＋</span> Import character card
+            <span aria-hidden="true">＋</span> {tr("header.importCharacterCard")}
             <input
               type="file"
               accept=".png,.json"
@@ -167,7 +170,7 @@ export function MoreMenu({
               onOpenPrompt();
             }}
           >
-            <span aria-hidden="true">⌘</span> Inspect last prompt
+            <span aria-hidden="true">⌘</span> {tr("header.inspectLastPrompt")}
           </button>
           <button
             type="button"
@@ -177,7 +180,7 @@ export function MoreMenu({
               onOpenAudit();
             }}
           >
-            <span aria-hidden="true">◎</span> Check character consistency
+            <span aria-hidden="true">◎</span> {tr("header.checkCharacterConsistency")}
           </button>
           <button
             type="button"
@@ -187,7 +190,7 @@ export function MoreMenu({
               onOpenGrimoire();
             }}
           >
-            <span aria-hidden="true">✦</span> Grimoire plugins
+            <span aria-hidden="true">✦</span> {tr("header.grimoirePlugins")}
           </button>
           <div className="my-1 border-t border-neutral-800" />
           <button
@@ -198,7 +201,7 @@ export function MoreMenu({
               onOpenHelp();
             }}
           >
-            <span aria-hidden="true">?</span> Keyboard shortcuts
+            <span aria-hidden="true">?</span> {tr("help.title")}
           </button>
         </div>
       )}
@@ -209,14 +212,15 @@ export function MoreMenu({
 /** A quiet indicator that your chats are safe on the server. Hidden when there
  *  is no storage server; turns amber when changes are only on this device. */
 export function SyncBadge() {
+  const { t: tr } = useI18n();
   const s = useSyncStatus();
   if (!syncAvailable() || !s) return null;
   const trouble = s.state === "offline" || s.state === "error";
-  const label = s.state === "syncing" ? "saving…" : trouble ? "not saved to server" : s.pending > 0 ? "saving…" : "saved";
+  const label = s.state === "syncing" ? tr("header.saving") : trouble ? tr("header.notSavedToServer") : s.pending > 0 ? tr("header.saving") : tr("header.saved");
   return (
     <span
       className={`hidden md:inline-flex items-center gap-1.5 text-[11px] ${trouble ? "text-amber-300" : "text-neutral-500"}`}
-      title={trouble ? `The server is unreachable. ${s.pending} change(s) are kept on this device and will save when it is back.` : "Your chats are saved on the Chronicler server"}
+      title={trouble ? tr("header.unsavedChanges", { pending: s.pending }) : tr("header.yourChatsAreSavedOnThe")}
     >
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${trouble ? "bg-amber-400" : s.state === "syncing" || s.pending > 0 ? "bg-emerald-400 animate-pulse" : "bg-emerald-500/70"}`} />
       {label}

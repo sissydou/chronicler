@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Scene Intensity dropdown — sibling to the scene preset, lives in the
 // scene strip. Soft prompt steering, NOT a content filter. The component
 // is explicit about that in its footer disclaimer + model-aware hint
@@ -41,6 +42,7 @@ export function IntensityPicker({
   onSaveSnippet,
   onResetSnippet,
 }: Props) {
+  const { t: tr, localize } = useI18n();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -76,6 +78,7 @@ export function IntensityPicker({
 
   const activeId: IntensityId = intensityId ?? DEFAULT_INTENSITY_ID;
   const active = getIntensity(activeId);
+  const activeLabel = localize(`intensity.${active.id}.label`, active.label);
   const hint = intensityHint(activeId, provider);
 
   // Button visual: brand-neutral except for Explicit, which gets a
@@ -95,10 +98,10 @@ export function IntensityPicker({
       <button
         className={`text-[11px] rounded border px-2 py-0.5 flex items-center gap-1.5 transition-colors ${buttonTone}`}
         onClick={() => setOpen((v) => !v)}
-        title={`Scene Intensity: ${active.label} — ${active.hint}`}
+        title={tr("intensityPicker.levelHint", { label: activeLabel, hint: localize(`intensity.${active.id}.hint`, active.hint) })}
       >
-        <span className="text-neutral-500">intensity:</span>
-        <span className="font-medium">{active.label}</span>
+        <span className="text-neutral-500">{tr("intensityPicker.intensity")}</span>
+        <span className="font-medium">{activeLabel}</span>
         <span className="text-neutral-600">▾</span>
       </button>
       {open && (
@@ -134,16 +137,16 @@ export function IntensityPicker({
                                 : "text-neutral-100"
                             }`}
                           >
-                            {m.label}
+                            {localize(`intensity.${m.id}.label`, m.label)}
                           </span>
                           {isActive && (
                             <span className="text-[9px] uppercase tracking-wider text-emerald-500/80">
-                              active
+                              {tr("intensityPicker.active")}
                             </span>
                           )}
                         </div>
                         <div className="text-[11px] text-neutral-500 mt-0.5">
-                          {m.hint}
+                          {localize(`intensity.${m.id}.hint`, m.hint)}
                         </div>
                       </button>
                     </li>
@@ -166,23 +169,22 @@ export function IntensityPicker({
                     }}
                     className="text-[11px] text-neutral-400 hover:text-neutral-200"
                   >
-                    edit snippet
+                    {tr("intensityPicker.editSnippet")}
                   </button>
                   {!isDefault && (
                     <button
                       onClick={() => onResetSnippet(activeId)}
                       className="text-[11px] text-neutral-500 hover:text-neutral-300"
-                      title="Restore the default snippet for this mode"
+                      title={tr("intensityPicker.restoreTheDefaultSnippetForThis")}
                     >
-                      reset to default
+                      {tr("permissions.resetToDefault")}
                     </button>
                   )}
                 </div>
               )}
               <div className="border-t border-neutral-800 px-3 py-2">
                 <p className="text-[10px] text-neutral-500 leading-snug">
-                  Steers the model's writing style. Does not filter output;
-                  Chronicler doesn't filter what your model produces.
+                  {tr("intensityPicker.steersTheModelsWritingStyleDoes")}
                 </p>
               </div>
             </>
@@ -191,10 +193,10 @@ export function IntensityPicker({
             <div className="p-3 space-y-2">
               <div className="flex items-baseline justify-between">
                 <p className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">
-                  {active.label} snippet
+                  {activeLabel} {tr("intensityPicker.snippet")}
                 </p>
                 <p className="text-[10px] text-neutral-600 font-mono">
-                  injected into &lt;intensity&gt; block
+                  {tr("intensityPicker.injectedIntoIntensityBlock")}
                 </p>
               </div>
               <textarea
@@ -208,7 +210,7 @@ export function IntensityPicker({
                   onClick={() => setEditing(false)}
                   className="text-[11px] text-neutral-500 hover:text-neutral-300"
                 >
-                  cancel
+                  {tr("common.cancel")}
                 </button>
                 <button
                   onClick={() => {
@@ -217,7 +219,7 @@ export function IntensityPicker({
                   }}
                   className="text-[11px] px-2 py-0.5 rounded bg-emerald-700/70 hover:bg-emerald-700 text-emerald-50"
                 >
-                  save
+                  {tr("common.save")}
                 </button>
               </div>
             </div>

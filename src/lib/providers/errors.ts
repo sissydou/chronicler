@@ -37,6 +37,10 @@ export function extractErrorDetail(body: string): string {
   return text.replace(/\s+/g, " ").slice(0, 240);
 }
 
+export function isUnreachable({ status, detail }: ProviderErrorContext): boolean {
+  return status === 502 && /unreachable|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|timed out/i.test(detail);
+}
+
 /** One readable message: what happened, what to try, and the raw status/detail
  *  so nothing is hidden from someone debugging. */
 export function friendlyProviderError(c: ProviderErrorContext): string {
@@ -46,7 +50,7 @@ export function friendlyProviderError(c: ProviderErrorContext): string {
   const where = c.baseUrl ? ` at ${c.baseUrl}` : "";
 
   let hint = "";
-  if (c.status === 502 && /unreachable|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|timed out/i.test(d)) {
+  if (isUnreachable(c)) {
     hint =
       `Couldn't reach ${c.label}${where}. Check that it is running and that the address in Settings is right. ` +
       `If Chronicler runs in Docker, "localhost" means the container itself — use http://host.docker.internal:11434 ` +

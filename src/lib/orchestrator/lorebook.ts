@@ -17,11 +17,11 @@
 //   - recursive scanning (entries triggering other entries)
 //   - extensions.depth (arbitrary-depth injection into message history)
 
-import type { YantrikClient } from "../yantrikdb/client";
+import type { MemoryReader } from "../memory/service";
 import type {
   LorebookEntryMeta,
-  MemoryRecord,
-} from "../yantrikdb/types";
+  RecallResult,
+} from "../memory/types";
 
 export interface ScanInput {
   character_id: string;
@@ -44,7 +44,7 @@ export interface ActivatedEntry {
 }
 
 export async function scanLorebook(
-  client: YantrikClient,
+  client: Pick<MemoryReader, "recall">,
   input: ScanInput
 ): Promise<ActivatedEntry[]> {
   const worldIds = new Set<string>();
@@ -66,7 +66,7 @@ export async function scanLorebook(
   );
 
   const seen = new Set<string>();
-  const entries: { rec: MemoryRecord; meta: LorebookEntryMeta }[] = [];
+  const entries: { rec: RecallResult; meta: LorebookEntryMeta }[] = [];
   for (const batch of batches) {
     for (const r of batch.results) {
       if (seen.has(r.rid)) continue;
@@ -74,7 +74,7 @@ export async function scanLorebook(
         undefined) as LorebookEntryMeta | undefined;
       if (!meta || meta.enabled === false) continue;
       seen.add(r.rid);
-      entries.push({ rec: r as unknown as MemoryRecord, meta });
+      entries.push({ rec: r, meta });
     }
   }
 

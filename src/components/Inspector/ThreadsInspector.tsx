@@ -1,3 +1,4 @@
+import { useI18n } from "../../lib/i18n";
 // Threads tab — Chronicler's user-facing surface for YantrikDB temporal
 // continuity. Two sections in one tab:
 //
@@ -59,6 +60,7 @@ export function ThreadsInspector({
   onClearOverride,
   onJumpToMemory,
 }: Props) {
+  const { t: tr } = useI18n();
   const [filter, setFilter] = useState<Filter>("all");
 
   const counts = useMemo(() => {
@@ -88,44 +90,44 @@ export function ThreadsInspector({
       <header className="px-4 py-3 border-b border-neutral-800">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-neutral-100">
-            Open threads
+            {tr("threads.openThreads")}
           </h2>
           {counts.stale > 0 && (
             <span
               className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-700/60 text-rose-50"
-              title={`${counts.stale} stale thread${counts.stale === 1 ? "" : "s"} need attention`}
+              title={tr("threads.staleThreadNeedAttention", { count: counts.stale })}
             >
-              {counts.stale} stale
+              {counts.stale} {tr("threads.stale")}
             </span>
           )}
         </div>
         <p className="text-xs text-neutral-500 mt-0.5">
-          Promises, scene hooks, and dropped threads grounded in canon.
+          {tr("threads.promisesSceneHooksAndDroppedThreads")}
         </p>
       </header>
 
       <div className="px-3 py-2 border-b border-neutral-800 flex gap-1 text-xs flex-wrap">
         <Chip
           active={filter === "all"}
-          label={`All ${threads.length}`}
+          label={tr("arc.all", { count: threads.length })}
           onClick={() => setFilter("all")}
         />
         <Chip
           active={filter === "open"}
-          label={`Open ${counts.open}`}
+          label={tr("threads.open", { count: counts.open })}
           tone="upcoming"
           onClick={() => setFilter("open")}
         />
         <Chip
           active={filter === "stale"}
-          label={`Stale ${counts.stale}`}
+          label={tr("threads.stale2", { count: counts.stale })}
           tone="stale"
           onClick={() => setFilter("stale")}
         />
         {counts.hidden > 0 && (
           <Chip
             active={filter === "hidden"}
-            label={`Hidden ${counts.hidden}`}
+            label={tr("threads.hidden", { count: counts.hidden })}
             onClick={() => setFilter("hidden")}
           />
         )}
@@ -170,6 +172,7 @@ function ThreadRow({
   onClearOverride: (id: string) => void;
   onJumpToMemory?: (rid: string) => void;
 }) {
+  const { t: tr, shortDate } = useI18n();
   const pinned = override?.status === "pinned";
   return (
     <article
@@ -181,13 +184,13 @@ function ThreadRow({
         <span
           className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${kindPill[thread.kind]}`}
         >
-          {thread.kind === "upcoming" ? "scene hook" : "stale"}
+          {thread.kind === "upcoming" ? tr("threads.sceneHook") : tr("threads.stale3")}
         </span>
         {override && (
           <span
             className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${statusPill[override.status]}`}
           >
-            {override.status}
+            {tr(`badge.${override.status}`)}
             {override.status === "snoozed" && override.until
               ? ` · ${shortDate(override.until)}`
               : ""}
@@ -206,14 +209,14 @@ function ThreadRow({
             onClick={() => thread.rid && onJumpToMemory?.(thread.rid)}
             disabled={!onJumpToMemory}
             className="hover:text-neutral-300 disabled:hover:text-neutral-500"
-            title={onJumpToMemory ? "Jump to source memory" : thread.rid}
+            title={onJumpToMemory ? tr("threads.jumpToSourceMemory") : thread.rid}
           >
             {thread.rid.slice(0, 14)}…
           </button>
         )}
         {thread.last_seen_at && (
           <span title={thread.last_seen_at}>
-            last seen {shortDate(thread.last_seen_at)}
+            {tr("threads.lastSeen")} {shortDate(thread.last_seen_at)}
           </span>
         )}
         {thread.entities &&
@@ -232,18 +235,18 @@ function ThreadRow({
           <button
             onClick={() => onAction(thread.id, "pinned")}
             className="text-[11px] px-2 py-0.5 rounded bg-violet-700/50 hover:bg-violet-700 text-violet-100"
-            title="Keep this thread visible until you resolve or dismiss it"
+            title={tr("threads.keepThisThreadVisibleUntilYou")}
           >
-            pin
+            {tr("threads.pin")}
           </button>
         )}
         {override?.status !== "resolved" && (
           <button
             onClick={() => onAction(thread.id, "resolved")}
             className="text-[11px] px-2 py-0.5 rounded bg-emerald-700/50 hover:bg-emerald-700 text-emerald-100"
-            title="Mark this thread as resolved — hides it from the list"
+            title={tr("threads.markThisThreadAsResolvedHides")}
           >
-            resolve
+            {tr("arc.resolve")}
           </button>
         )}
         {override?.status !== "snoozed" && (
@@ -257,9 +260,9 @@ function ThreadRow({
                 )
               }
               className="text-[11px] px-2 py-0.5 rounded bg-amber-700/40 hover:bg-amber-700 text-amber-100"
-              title="Hide until tomorrow"
+              title={tr("threads.hideUntilTomorrow")}
             >
-              snooze 24h
+              {tr("threads.snooze24H")}
             </button>
             <button
               onClick={() =>
@@ -270,9 +273,9 @@ function ThreadRow({
                 )
               }
               className="text-[11px] px-2 py-0.5 rounded bg-amber-700/40 hover:bg-amber-700 text-amber-100"
-              title="Hide for a week"
+              title={tr("threads.hideForAWeek")}
             >
-              7d
+              {tr("threads.7d")}
             </button>
           </>
         )}
@@ -280,18 +283,18 @@ function ThreadRow({
           <button
             onClick={() => onAction(thread.id, "dismissed")}
             className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-red-900 text-neutral-300 ml-auto"
-            title="Hide this thread permanently"
+            title={tr("threads.hideThisThreadPermanently")}
           >
-            dismiss
+            {tr("thinkPanel.dismiss")}
           </button>
         )}
         {override && (
           <button
             onClick={() => onClearOverride(thread.id)}
             className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-400"
-            title="Undo your override and let the engine decide"
+            title={tr("threads.undoYourOverrideAndLetThe")}
           >
-            reset
+            {tr("common.reset")}
           </button>
         )}
       </div>
@@ -306,6 +309,7 @@ function HiddenThreadsView({
   overrides: Map<string, ThreadOverride>;
   onClearOverride: (id: string) => void;
 }) {
+  const { t: tr, shortDate } = useI18n();
   const entries = [...overrides.entries()].filter(
     ([, o]) =>
       o.status === "dismissed" ||
@@ -315,8 +319,7 @@ function HiddenThreadsView({
   if (entries.length === 0) {
     return (
       <p className="text-xs text-neutral-600 italic px-2 py-8 text-center">
-        No hidden threads. Dismiss / resolve / snooze from the list to hide
-        items here.
+        {tr("threads.noHiddenThreadsDismissResolveSnooze")}
       </p>
     );
   }
@@ -332,7 +335,7 @@ function HiddenThreadsView({
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider font-mono ${statusPill[o.status]}`}
               >
-                {o.status}
+                {tr(`badge.${o.status}`)}
               </span>
               <span className="font-mono text-neutral-500 text-[10px] truncate">
                 {id}
@@ -340,16 +343,16 @@ function HiddenThreadsView({
             </div>
             {o.status === "snoozed" && o.until && (
               <p className="text-[10px] text-neutral-500 mt-0.5">
-                until {shortDate(o.until)}
+                {tr("threads.until")} {shortDate(o.until)}
               </p>
             )}
           </div>
           <button
             onClick={() => onClearOverride(id)}
             className="text-[11px] text-neutral-400 hover:text-emerald-300 px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700"
-            title="Show this thread again"
+            title={tr("threads.showThisThreadAgain")}
           >
-            restore
+            {tr("threads.restore")}
           </button>
         </div>
       ))}
@@ -358,18 +361,17 @@ function HiddenThreadsView({
 }
 
 function EmptyState({ totalBeforeFilter }: { totalBeforeFilter: number }) {
+  const { t: tr } = useI18n();
   if (totalBeforeFilter === 0) {
     return (
       <p className="text-xs text-neutral-600 italic px-2 py-8 text-center leading-relaxed">
-        No open threads yet. As the scene accumulates promises, planned
-        events, or important moments, they'll surface here. Stale items
-        appear when something important hasn't been touched in a while.
+        {tr("threads.noOpenThreadsYetAsThe")}
       </p>
     );
   }
   return (
     <p className="text-xs text-neutral-600 italic px-2 py-8 text-center">
-      Nothing in this filter. Switch to "All" to see everything.
+      {tr("threads.nothingInThisFilterSwitchTo")}
     </p>
   );
 }
@@ -395,18 +397,4 @@ function Chip({
       {label}
     </button>
   );
-}
-
-function shortDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffDays = Math.round(diffMs / (24 * 3600 * 1000));
-  if (diffDays === 0) return "today";
-  if (diffDays === 1) return "yesterday";
-  if (diffDays === -1) return "tomorrow";
-  if (diffDays > 0 && diffDays < 30) return `${diffDays}d ago`;
-  if (diffDays < 0 && diffDays > -30) return `in ${-diffDays}d`;
-  return d.toLocaleDateString();
 }

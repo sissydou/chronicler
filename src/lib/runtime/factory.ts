@@ -39,11 +39,7 @@ import {
 import type { ChatTurn } from "../orchestrator/types";
 import type { PacingLevel } from "../scene/pacing";
 import type { ToolInvocation } from "../orchestrator/tool-loop";
-import type { InspectorMemory } from "../../components/Inspector/MemoryInspector";
-import type {
-  ThinkConflict,
-  ThinkTrigger,
-} from "../../components/Inspector/ThinkPanel";
+import type { InspectorMemory, ThinkConflict, ThinkTrigger } from "../memory/inspect";
 
 export function buildTransport(cfg: ChroniclerConfig): YantrikDBTransport {
   if (cfg.yantrikdb.kind === "mcp" && cfg.yantrikdb.mcp) {

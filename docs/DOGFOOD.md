@@ -14,7 +14,7 @@ curl -s http://localhost:3001/api/health
 # 3. Open the app
 open http://localhost:3001   # or point your browser there manually
 
-# 4. In Settings → Providers, add one (OpenAI-compat or Anthropic) with your API key.
+# 4. In Settings → Models, add one (OpenAI-compat or Anthropic) with your API key.
 #    The memory backend defaults to YantrikDB via /api/mcp — leave it.
 
 # 5. Quick smoke: click "demo: Ren", send "hi", verify you get a reply and a

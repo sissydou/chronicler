@@ -33,7 +33,7 @@ export async function decomposeCard(
   }
 ): Promise<DecomposedCharacter> {
   const data = card.data;
-  const character_id = slug(data.name) + "-" + shortHash(rawJson);
+  const character_id = characterIdFor(data.name, rawJson);
   const world_id = opts.world_id;
 
   const metaBase: Partial<ChroniclerMetadata> = {
@@ -99,8 +99,16 @@ export async function decomposeCard(
   ).character_book;
   const lorebook_rids: string[] = [];
   if (book?.entries?.length) {
+    // Same dedup as the seeds: importing a card twice must not double its lore.
+    const known = new Set(
+      (await client
+        .listMemoriesInNamespace(`lorebook:${character_id}`, 500)
+        .catch(() => [] as Array<{ text?: string }>)
+      ).map((m) => m.text)
+    );
     const loreInputs = book.entries
       .filter((e) => (e.enabled ?? true) && (e.content ?? "").trim().length > 0)
+      .filter((e) => !known.has(e.content))
       .map((e) => {
         const lorebook_entry = {
           keys: e.keys ?? [],
@@ -129,7 +137,7 @@ export async function decomposeCard(
         ...input,
         namespace: `lorebook:${character_id}`,
       }));
-    const rids = await client.rememberBatch(loreInputs);
+    const rids = loreInputs.length ? await client.rememberBatch(loreInputs) : [];
     lorebook_rids.push(...rids);
   }
 
@@ -155,6 +163,12 @@ export async function decomposeCard(
     lorebook_rids,
     greetings,
   };
+}
+
+/** The id a card gets. It depends on the exact JSON, so the same file always
+ *  lands on the same character and its memories. */
+export function characterIdFor(name: string, rawJson: string): string {
+  return slug(name) + "-" + shortHash(rawJson);
 }
 
 export function buildSystemPrompt(card: AnyCard): string {

@@ -18,6 +18,8 @@ export interface SessionMeta {
   title: string;
   character_ids: string[];
   world_id?: string;
+  /** Worlds chosen for this story. Unset = each character's own worlds. */
+  world_ids?: string[];
   created_at: string;
   last_at: string;
   preview: string; // first ~80 chars of last message
@@ -70,12 +72,15 @@ function safeGet<T>(key: string): T | null {
   }
 }
 
-function safeSet(key: string, val: unknown): void {
-  if (typeof localStorage === "undefined") return;
+/** False when it could not be stored (quota exceeded or storage blocked). Chat
+ *  still works in memory, so only callers that must not lose data look at it. */
+function safeSet(key: string, val: unknown): boolean {
+  if (typeof localStorage === "undefined") return false;
   try {
     localStorage.setItem(key, JSON.stringify(val));
+    return true;
   } catch {
-    // Quota exceeded or similar — swallow. Chat still works in-memory.
+    return false;
   }
 }
 
@@ -121,21 +126,30 @@ export function metaFromScene(
     author_note_depth?: number;
     intensity_id?: string;
     title?: string;
+    persona_id?: string;
+    preset_id?: string;
+    world_ids?: string[];
+    /** What is stored now. Anything the player chose there — the name, the
+     *  persona, where it was branched from — is kept unless changed here. */
+    prev?: SessionMeta;
   } = {}
 ): SessionMeta {
   const last = turns[turns.length - 1];
   const now = new Date().toISOString();
   const firstChar = characters[0];
-  const title =
-    opts.title ??
-    (characters.length === 1
-      ? `${firstChar?.name ?? "session"}`
-      : characters.map((c) => c.name).join(" & "));
+  const prev = opts.prev;
+  const nameOf = (cs: Character[]) => cs.map((c) => c.name).join(" & ") || "session";
+  const wasAutomatic = !prev || prev.title === nameOf(characters.slice(0, prev.character_ids.length));
+  const title = opts.title ?? (wasAutomatic ? nameOf(characters) : prev.title);
   return {
+    ...prev,
     id: sessionId,
     title,
     character_ids: characters.map((c) => c.id),
     world_id: firstChar?.world_id,
+    world_ids: opts.world_ids ?? prev?.world_ids,
+    persona_id: opts.persona_id ?? prev?.persona_id,
+    preset_id: opts.preset_id ?? prev?.preset_id,
     created_at: turns[0]?.created_at ?? now,
     last_at: last?.created_at ?? now,
     preview:
@@ -153,6 +167,12 @@ export function metaFromScene(
   };
 }
 
+/** The cast with the worlds chosen for one story, in place of their own. */
+export function withWorlds(cast: Character[], worldIds: string[] | undefined): Character[] {
+  if (!worldIds) return cast;
+  return cast.map((c) => ({ ...c, world_ids: worldIds, world_id: c.world_id && worldIds.includes(c.world_id) ? c.world_id : undefined }));
+}
+
 // --- Characters (avatar + raw_card + system_prompt persisted) ---
 
 export function listCharacters(): Character[] {
@@ -167,12 +187,12 @@ export function listCharacters(): Character[] {
   });
 }
 
-export function saveCharacter(char: Character): void {
+export function saveCharacter(char: Character): boolean {
   const all = safeGet<Character[]>(K_CHARACTERS) ?? [];
   const idx = all.findIndex((c) => c.id === char.id);
   if (idx >= 0) all[idx] = char;
   else all.push(char);
-  safeSet(K_CHARACTERS, all);
+  return safeSet(K_CHARACTERS, all);
 }
 
 export function deleteCharacter(id: string): void {

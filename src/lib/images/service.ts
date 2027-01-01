@@ -6,11 +6,14 @@
 import type { SceneState } from "../scene/state";
 import { makeImageBackend } from "./backends";
 import type { ImageCache } from "./cache";
-import { backdropPrompt, cacheKey, portraitPrompt, timeBucket, type PortraitSubject } from "./prompts";
+import { backdropPrompt, cacheKey, portraitPrompt, spritePrompt, timeBucket, type PortraitSubject } from "./prompts";
 import {
   DEFAULT_BACKDROP_SIZE, DEFAULT_PORTRAIT_SIZE, parseSize,
   type ImagesConfig, type PostJson,
 } from "./types";
+
+/** 2:3, which both kinds of backend accept. */
+const SPRITE_SIZE = "1024x1536";
 
 export interface ImageResult {
   url: string;
@@ -56,6 +59,13 @@ export class ImageService {
     const size = cfg.backend?.portrait_size ?? DEFAULT_PORTRAIT_SIZE;
     const { prompt, negative } = portraitPrompt(c, cfg.style?.trim() || undefined);
     return this.fetchOnce(cacheKey("portrait", cfg.backend?.model, size, prompt), cfg, size, prompt, negative, signal);
+  }
+
+  /** Always drawn anew: asking again means the last one was not right. */
+  sprite(c: PortraitSubject, cfg: ImagesConfig, signal?: AbortSignal): Promise<ImageResult> {
+    const size = SPRITE_SIZE;
+    const { prompt, negative } = spritePrompt(c, cfg.style?.trim() || undefined);
+    return this.fetchOnce(cacheKey("sprite", cfg.backend?.model, size, prompt), cfg, size, prompt, negative, signal, true);
   }
 
   /** null when the board has no location yet. The cache key uses the location

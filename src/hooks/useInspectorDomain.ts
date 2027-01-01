@@ -22,18 +22,16 @@ import { aggregateIdentity, type InspectorIdentity } from "../lib/identity/aggre
 import {
   type SkillOutcomeTracker,
   type SkillObservation,
-  deriveState,
-  decodeNote,
 } from "../lib/orchestrator/skill-outcomes";
 import type { SkillState } from "../lib/instrumentation/skill-transition-log";
+import { loadCharacterSkills, sortSkills } from "../lib/skills/inspect";
 import {
   clearSkillOverride,
   loadSkillOverrides,
   setSkillOverride,
 } from "../lib/skills/overrides";
-import type { InspectorMemory } from "../components/Inspector/MemoryInspector";
-import type { InspectorSkill } from "../components/Inspector/SkillInspector";
-import type { ThinkConflict, ThinkTrigger } from "../components/Inspector/ThinkPanel";
+import type { InspectorMemory, ThinkConflict, ThinkTrigger } from "../lib/memory/inspect";
+import type { InspectorSkill } from "../lib/skills/inspect";
 import type { InspectorPreference } from "../lib/preferences/types";
 import {
   listPreferences,
@@ -69,6 +67,7 @@ import {
   filterVisibleTriggers,
   inferTier,
 } from "../lib/runtime/factory";
+import { isoOf } from "../lib/memory/when";
 import { providerForRole, type ChroniclerConfig, type UserPersona } from "../lib/config";
 
 export interface InspectorRuntimeRefs {
@@ -350,6 +349,7 @@ export function useInspectorDomain({
             importance,
             source: String((r as { source?: string }).source ?? meta.source ?? "user"),
             namespace: ns,
+            created_at: isoOf((r as { created_at?: unknown }).created_at ?? meta.created_at),
             why_retrieved: whyMap.get(rid),
           });
         }
@@ -408,45 +408,15 @@ export function useInspectorDomain({
       return;
     }
     const client = refs.clientRef.current;
-    const now = new Date();
     const out: InspectorSkill[] = [];
     for (const char of chars) {
-      const list = await client
-        .skillList({ applies_to: [char.id], limit: 100 })
-        .catch(() => [] as Awaited<ReturnType<typeof client.skillList>>);
-      for (const s of list) {
-        const full = await client.skillGet(s.skill_id).catch(() => null);
-        const outcomes = (full?.outcomes ?? []) as Array<{
-          succeeded: boolean;
-          note?: string;
-          at: string;
-        }>;
-        const successes = outcomes.filter((o) => o.succeeded).length;
-        const trackedOutcomes = outcomes.filter((o) => decodeNote(o.note));
-        const derived = deriveState(trackedOutcomes, now, "candidate");
-        const override = skillOverridesRef.current.get(s.skill_id);
-        const finalState: SkillState = override ?? derived;
-        skillStateRef.current.set(s.skill_id, derived);
-        out.push({
-          skill_id: s.skill_id,
-          body: s.body,
-          skill_type: s.skill_type,
-          applies_to: s.applies_to,
-          state: finalState,
-          uses: outcomes.length,
-          successes,
-        });
-      }
+      out.push(
+        ...(await loadCharacterSkills(client, char.id, skillOverridesRef.current, (id, state) =>
+          skillStateRef.current.set(id, state)
+        ))
+      );
     }
-    const order: Record<SkillState, number> = {
-      core_trait: 0,
-      active: 1,
-      candidate: 2,
-      suppressed: 3,
-      archived: 4,
-    };
-    out.sort((a, b) => order[a.state] - order[b.state] || b.uses - a.uses);
-    setInspectedSkills(out);
+    setInspectedSkills(sortSkills(out));
   }, [refs.clientRef]);
 
   const dismissFalsePositiveConflicts = useCallback(
@@ -1071,9 +1041,9 @@ export function useInspectorDomain({
   }, []);
 
   const onPreferenceKeep = useCallback(
-    (pref: InspectorPreference): void => {
+    (pref: InspectorPreference): Promise<void> => {
       const client = refs.clientRef.current;
-      void applyUserDisposition(
+      return applyUserDisposition(
         client,
         refs.preferenceFormerRef.current!,
         pref,
@@ -1085,9 +1055,9 @@ export function useInspectorDomain({
   );
 
   const onPreferenceDismiss = useCallback(
-    (pref: InspectorPreference): void => {
+    (pref: InspectorPreference): Promise<void> => {
       const client = refs.clientRef.current;
-      void applyUserDisposition(
+      return applyUserDisposition(
         client,
         refs.preferenceFormerRef.current!,
         pref,

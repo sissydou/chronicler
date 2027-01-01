@@ -48,14 +48,16 @@ Both are multi-platform (linux/amd64 + linux/arm64) and rebuilt on every push to
 
 ## First-run in the app
 
-1. **Settings → Your persona** — set your user name and (optionally) a short description.
-2. **Settings → Providers** — add Ollama (local), OpenCode Go, OpenAI-compat (nano-gpt / OpenRouter / local endpoints), Anthropic, or Gemini with a model name. For Qwen3-family Ollama models, check "disable thinking" — massive latency cut.
-3. **Settings → Extraction provider** (optional) — small/fast model for background fact extraction. **Use 7B or larger** (e.g. `qwen2.5:7b`). Measured 2026-08-04: at 1.5B the extractor cannot reliably follow fact-attribution rules and will write the user's facts as facts about the character — e.g. storing *"Ren's birthday is April 2nd"* when April 2nd is yours and the character merely repeated it back. 7B and 9B attribute correctly. A structural filter catches the worst artifacts regardless of model, but it cannot repair a confidently mis-attributed fact.
-4. **Settings → Proactive messages** — off by default; `passive` lets the character take initiative when urges accumulate and you've been idle.
-5. **+ card** to import a v2/v3 character card (.png or .json), or **demo: Ren** to try the built-in character.
+The first visit walks you through a model, your name and someone to talk to. Every step can be skipped and changed later:
+
+1. **Settings → General** — who you are: your name and (optionally) a short description. You can have several.
+2. **Settings → Models → Add a provider** — add Ollama (local), OpenCode Go, OpenAI-compat (nano-gpt / OpenRouter / local endpoints), Anthropic, or Gemini with a model name. For Qwen3-family Ollama models, turn on "Turn thinking off" — massive latency cut.
+3. **Settings → Models → Take notes** (optional) — small/fast model for background fact extraction. **Use 7B or larger** (e.g. `qwen2.5:7b`). Measured 2026-08-04: at 1.5B the extractor cannot reliably follow fact-attribution rules and will write the user's facts as facts about the character — e.g. storing *"Ren's birthday is April 2nd"* when April 2nd is yours and the character merely repeated it back. 7B and 9B attribute correctly. A structural filter catches the worst artifacts regardless of model, but it cannot repair a confidently mis-attributed fact.
+4. **Settings → Roleplay** — let characters speak first: off by default; `passive` lets the character take initiative when urges accumulate and you've been idle.
+5. **Import a card** brings in v2/v3 character cards (.png or .json, several at once), or pick one of the built-in characters on the home page.
 6. Type and send. First reply takes a beat while memories seed; subsequent turns stream.
 
-**OpenCode Go (experimental):** Choose it in the wizard or **Settings → LLM providers → add provider**. Browse the public Go chat catalog without a key, or keep `glm-5.3-flash`. Enter your OpenCode API key, test the connection in Settings and save. The preset uses the Go subscription endpoint, not the pay-as-you-go endpoint. [Go requires coding-agent traffic](https://opencode.ai/docs/console/go/), so roleplay requests may be rejected. Selecting a hosted provider sends prompts, including any background tasks assigned to it, to that service.
+**OpenCode Go (experimental):** Choose it on the first visit or in **Settings → Models → Add a provider**. Browse the public Go chat catalog without a key, or keep `glm-5.3-flash`. Enter your OpenCode API key, test the connection in Settings and save. The preset uses the Go subscription endpoint, not the pay-as-you-go endpoint. [Go requires coding-agent traffic](https://opencode.ai/docs/console/go/), so roleplay requests may be rejected. Selecting a hosted provider sends prompts, including any background tasks assigned to it, to that service.
 
 ### My character never replies
 
@@ -76,11 +78,11 @@ Almost always the model connection, not the app. When a reply fails Chronicler s
   Measured on one machine with `qwen3.5:4b`: thinking left on used all 1,024 tokens and returned no text after ~21 s; with it off the reply arrived in ~1.5 s.
 - **A slow machine: replies cut short or "dropped"** — Chronicler waits up to 10 minutes for a model to start answering and 3 minutes of silence mid-reply (set `CHRONICLER_LLM_TIMEOUT_MS` / `CHRONICLER_LLM_IDLE_MS` on the `chronicler` service to change them). A smaller model, or thinking off, is usually the real fix. Pressing **Stop** now also stops the model.
 - **A big model feels slow, and the next reply lags** — after every reply Chronicler also runs background calls (memory extraction, the scene board, the ledger, the story summary) on the same model unless you assign another. On a small model that is a couple of seconds; on a big one it is most of a minute (measured on an M4 Pro with `qwen3.8` 27B at ~5 tokens/s: ~35–60 s of background work per turn, versus ~8 s on `qwen3.5:4b`). Your next message now goes first — background calls wait for it, are cancelled the moment you send, and retried afterwards — but the work itself still takes that long, so **Settings → "use a small model for background tasks"** (shown when your chat model is large) assigns a small fast one. It needs enough memory to keep both models loaded; if Ollama has to swap them each swap costs a few seconds. Also, generation speed is the model's own: `qwen3.8` 27B ran ~5 tok/s here against ~37–58 tok/s for the 4B/9B.
-- **Reply cut off mid-sentence, a background task that never finishes, or the model forgets older context** — these are limits you can change. **Settings → Providers → "sampling & limits (advanced)"** sets a model's *max reply tokens* and, for Ollama, its *context window*; **Settings → Advanced — limits** lists everything else with its default and an explanation: the prompt budget (how much memory and scene text goes into each prompt), how many tokens each background task may write (fact extraction, scene board, ledger, story summary, recap, audits…), how long to wait for a model's first word and for a silent stream, and the background scheduler. Leave a field empty to use the default; out-of-range values are corrected for you. Keep *prompt budget + reply length* below the model's context window — Settings warns when they don't fit.
-- **Claude (Anthropic) fails, or "load models" says "Failed to fetch"** — upgrade to v0.6.6 or newer. Earlier versions mis-forwarded compressed responses (the browser's "Failed to fetch") and sent Claude conversations its API rejects (a chat that begins with the character's greeting, or both temperature and top_p). If it still fails, the red bar now names the reason; "model … not found" means the model name is wrong or retired — press **load models from this server** in Settings → Providers to see the names your key accepts.
-- **A model rejects a setting ("`temperature` is deprecated for this model", "Unsupported parameter: max_tokens", wrong role order…)** — Chronicler works out which setting that model refuses, retries without it and remembers (v0.6.7+), so you should only ever see it once. To check any provider, open **Settings → Providers → test connection**: it makes one real call, tells you if the key and model work, and says what it adapted. If a tab you left open keeps showing an old error after an update, reload it — Chronicler now says so when the server is newer than the page.
-- **Not sure which models you have** — in Settings → Providers press **load models from this server** (Ollama, vLLM, llama.cpp, LM Studio, OpenRouter, OpenAI, Anthropic, Gemini) and click one.
-- **You get a strange placeholder like "(stays in character, does not invent anything not in canon)"** — you chose "Skip" in the wizard, so the built-in mock provider is answering. Add a real provider in Settings → Providers.
+- **Reply cut off mid-sentence, a background task that never finishes, or the model forgets older context** — these are limits you can change. **Settings → Models → Edit → "Length, temperature and sampling"** sets a model's *max reply tokens* and, for Ollama, its *context window*; **Settings → Advanced** lists everything else with its default and an explanation: the prompt budget (how much memory and scene text goes into each prompt), how many tokens each background task may write (fact extraction, scene board, ledger, story summary, recap, audits…), how long to wait for a model's first word and for a silent stream, and the background scheduler. Leave a field empty to use the default; out-of-range values are corrected for you. Keep *prompt budget + reply length* below the model's context window — Settings warns when they don't fit.
+- **Claude (Anthropic) fails, or "load models" says "Failed to fetch"** — upgrade to v0.6.6 or newer. Earlier versions mis-forwarded compressed responses (the browser's "Failed to fetch") and sent Claude conversations its API rejects (a chat that begins with the character's greeting, or both temperature and top_p). If it still fails, the red bar now names the reason; "model … not found" means the model name is wrong or retired — press **See what it has** in Settings → Models → Edit to see the names your key accepts.
+- **A model rejects a setting ("`temperature` is deprecated for this model", "Unsupported parameter: max_tokens", wrong role order…)** — Chronicler works out which setting that model refuses, retries without it and remembers (v0.6.7+), so you should only ever see it once. To check any provider, open **Settings → Models → Test**: it makes one real call, tells you if the key and model work, and says what it adapted. If a tab you left open keeps showing an old error after an update, reload it — Chronicler now says so when the server is newer than the page.
+- **Not sure which models you have** — in Settings → Models → Edit press **See what it has** (Ollama, vLLM, llama.cpp, LM Studio, OpenRouter, OpenAI, Anthropic, Gemini) and click one.
+- **You get a strange placeholder like "(stays in character, does not invent anything not in canon)"** — you chose "Skip" in the wizard, so the built-in mock provider is answering. Add a real provider in Settings → Models.
 
 ---
 
@@ -147,7 +149,7 @@ Pulls the latest published images and restarts. Your memory DB persists in the n
 - **Frontend:** React 19 + TypeScript + Vite + Tailwind v4 + react-markdown
 - **Server:** tiny Node HTTP proxy — serves the built SPA, routes `/api/mcp/*` to YantrikDB, routes `POST /api/llm` to configured providers (keeps API keys host-side, no browser CORS)
 - **Memory:** [YantrikDB](https://github.com/yantrikos/yantrikdb) — local semantic memory with knowledge graph, conflict detection, consolidation, temporal triggers, personality inference, procedural memory
-- **LLM:** Ollama native (`/api/chat` with `think: false` support) + OpenAI-compatible + Anthropic native + Gemini native; streaming on all four. Each provider adapts its request to what the specific model actually accepts — sampling parameters, message ordering, token-limit field names — and remembers the adaptation per server + model; **Settings → Providers → test connection** checks any of them with one real call.
+- **LLM:** Ollama native (`/api/chat` with `think: false` support) + OpenAI-compatible + Anthropic native + Gemini native; streaming on all four. Each provider adapts its request to what the specific model actually accepts — sampling parameters, message ordering, token-limit field names — and remembers the adaptation per server + model; **Settings → Models → Test** checks any of them with one real call.
 
 See [docs/ADR-001-stack.md](docs/ADR-001-stack.md) for why web+Docker over native (yes, we pivoted from Tauri).
 
@@ -155,8 +157,8 @@ See [docs/ADR-001-stack.md](docs/ADR-001-stack.md) for why web+Docker over nativ
 
 ```
 ┌─── browser (React + TS) ──────────────────────────┐
-│  ChatPane    SessionList    MemoryInspector      │
-│  Settings    PromptInspector                     │
+│  Home   Chat   Character   Worlds   Saves        │
+│  Journal   Backstage   Settings                  │
 └───────────────────────────┬───────────────────────┘
                             │ fetch
                             ▼
@@ -193,10 +195,8 @@ chronicler/
       recap/                    previously-on generator
       instrumentation/          promotion + session logs (redacted by default)
     components/
-      Chat/                     ChatPane with recap + swipes + toolbar
-      Inspector/                MemoryInspector + PromptInspector
-      Sessions/                 SessionList
-      Settings/                 SettingsPanel
+      pages/                    one file per page, its parts in a folder of the same name
+      ui/                       shared pieces: menus, dialogs, notices, loading screen
     App.tsx
   Dockerfile                    web build + runtime
   yantrikdb.Dockerfile          yantrikdb-mcp image with CPU-only torch
@@ -271,6 +271,8 @@ Chronicler is the roleplay client. The memory underneath it is a separate stack 
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+The title font, ZCOOL QingKe HuangYou (站酷庆科黄油体), is under the SIL Open Font License 1.1, see [its license](public/fonts/ZCOOL-QingKe-HuangYou-OFL.txt).
 
 Chronicler talks to [YantrikDB](https://github.com/yantrikos/yantrikdb) over
 its MCP server (the default in `docker-compose.yml`). The engine is Apache-2.0

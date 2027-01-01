@@ -13,7 +13,7 @@ import {
   setCoreTraitPromotion,
   type CoreTraitPromotion,
 } from "../src/lib/skills/core-trait-promotions";
-import type { InspectorSkill } from "../src/components/Inspector/SkillInspector";
+import type { InspectorSkill } from "../src/lib/skills/inspect";
 import type { SelfModel } from "../src/lib/identity/self-model-types";
 
 function eq<T>(a: T, b: T, msg: string): void {

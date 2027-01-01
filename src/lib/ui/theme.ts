@@ -15,6 +15,13 @@ export interface ThemeDef {
 
 export const THEMES: ThemeDef[] = [
   {
+    id: "card",
+    name: "Cards",
+    blurb: "Bright character cards and a dark dialogue box.",
+    mode: "light",
+    swatch: ["#f2f4fb", "#1d1a33", "#ffcb45"],
+  },
+  {
     id: "aurora",
     name: "Aurora",
     blurb: "Ink-blue and violet, with a soft aurora glow.",
@@ -65,7 +72,7 @@ export const THEMES: ThemeDef[] = [
   },
 ];
 
-export const DEFAULT_THEME_ID = "aurora";
+export const DEFAULT_THEME_ID = "card";
 const STORAGE_KEY = "chronicler:theme";
 
 export function getTheme(id: string | null | undefined): ThemeDef {

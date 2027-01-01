@@ -59,7 +59,7 @@ export function friendlyProviderError(c: ProviderErrorContext): string {
     hint = /ollama/i.test(c.label)
       ? `${c.label} doesn't have ${model}. Run "ollama pull ${c.model ?? "<model>"}" in a terminal, or choose a model you already have in Settings.`
       : `${c.label} doesn't recognise the model name ${model} — it may be misspelled, retired, or not available to this account. ` +
-        `In Settings → Providers press "load models from this server" to see the names it accepts.`;
+        `In Settings → Models, edit the provider and press "See what it has" to see the names it accepts.`;
   } else if (c.status === 401 || c.status === 403) {
     hint = `${c.label} rejected the credentials. Check the API key in Settings.`;
   } else if (c.status === 429) {

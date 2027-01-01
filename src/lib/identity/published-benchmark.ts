@@ -2,7 +2,7 @@
 // Source: docs/character-emergence-results.json
 // Regenerate by re-running the benchmark + the embed script.
 
-import type { CrossModelBenchmarkResult } from "../../components/Inspector/CrossModelResultsSection";
+import type { CrossModelBenchmarkResult } from "./benchmark";
 
 export const PUBLISHED_BENCHMARK: CrossModelBenchmarkResult = {
   "character_id": "adira-synthetic-v1",

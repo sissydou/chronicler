@@ -2,9 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import * as JsxRuntime from "react/jsx-runtime";
 import App from "./App";
+import { LoadingScreen } from "./components/ui/Loading";
 import { initTheme } from "./lib/ui/theme";
 import { bootSync } from "./lib/storage/sync";
-import { I18nProvider } from "./lib/i18n";
+import { I18nProvider, useI18n } from "./lib/i18n";
 
 // Expose React + jsx-runtime to out-of-tree Grimoire plugins.
 // Plugins compiled by the server-side bundler get their `react` imports
@@ -18,12 +19,20 @@ import { I18nProvider } from "./lib/i18n";
 // Apply the saved theme before first paint so there is no flash.
 initTheme();
 
+const Opening = () => useI18n().t("load.boot");
+
 // Sync first, render second: on a browser that has lost its data, the first
 // render must already see the chats the server holds. Without a storage server
 // (Vite dev mode) bootSync returns immediately.
 void (async () => {
+  const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
+  root.render(
+    <I18nProvider key="boot">
+      <LoadingScreen title={<Opening />} />
+    </I18nProvider>,
+  );
   await bootSync({ timeoutMs: 4000 });
-  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+  root.render(
     <React.StrictMode>
       <I18nProvider>
         <App />

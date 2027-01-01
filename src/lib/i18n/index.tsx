@@ -93,21 +93,3 @@ export function useI18n(): I18nContextValue {
   if (!value) throw new Error("useI18n must be used inside I18nProvider");
   return value;
 }
-
-export function LanguagePicker({ compact = false }: { compact?: boolean }) {
-  const { locale, setLocale, t } = useI18n();
-  return (
-    <label className="flex items-center justify-between gap-2 text-sm font-medium text-neutral-200">
-      <span className={compact ? "sr-only" : undefined}>{t("settings.language")}</span>
-      <select
-        value={locale}
-        onChange={(e) => setLocale(e.currentTarget.value as Locale)}
-        className="rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-200"
-      >
-        {Object.entries(LOCALE_LABELS).map(([id, name]) => (
-          <option key={id} value={id} lang={id}>{name}</option>
-        ))}
-      </select>
-    </label>
-  );
-}

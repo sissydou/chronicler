@@ -2,7 +2,7 @@
 // Run: npx tsx tests/no-model.test.ts
 
 import { defaultConfig, needsProvider, type ChroniclerConfig } from "../src/lib/config";
-import { shouldShowWizard } from "../src/components/Onboarding/FirstRunWizard";
+import { shouldShowWizard } from "../src/lib/ui/wizard";
 
 function check(cond: boolean, msg: string): void {
   if (!cond) {

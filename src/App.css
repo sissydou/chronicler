@@ -1,2 +1,4 @@
 @import "tailwindcss";
 @import "./themes.css";
+@import "./fonts/zcool-qingke-huangyou/font.css";
+@import "./card.css";

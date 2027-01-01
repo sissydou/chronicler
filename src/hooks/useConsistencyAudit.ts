@@ -15,7 +15,6 @@ interface UseConsistencyAuditArgs {
   charactersRef: MutableRefObject<Character[]>;
   turnsRef: MutableRefObject<ChatTurn[]>;
   deriveCoreTraitsForCharacter: (characterId: string, opts?: { enact?: boolean }) => string[] | undefined;
-  setHighlightTurnId: (id: string | undefined) => void;
 }
 
 export function useConsistencyAudit({
@@ -25,9 +24,7 @@ export function useConsistencyAudit({
   charactersRef,
   turnsRef,
   deriveCoreTraitsForCharacter,
-  setHighlightTurnId,
 }: UseConsistencyAuditArgs) {
-  const [auditOpen, setAuditOpen] = useState(false);
   const [auditTraits, setAuditTraits] = useState<string[]>([]);
   const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
   const [auditRunning, setAuditRunning] = useState<{ done: number; total: number } | null>(null);
@@ -75,13 +72,12 @@ export function useConsistencyAudit({
     }
   }, [auditJudge, charactersRef, deriveCoreTraitsForCharacter]);
 
-  const openAudit = useCallback((): void => {
+  const loadAudit = useCallback((): void => {
     const char = charactersRef.current[0];
     if (!char) return;
     setAuditReport(sessionId ? loadReport(sessionId) : null);
     const stored = loadTraits(char.id);
     setAuditTraits(stored ?? []);
-    setAuditOpen(true);
     if (!stored || stored.length === 0) void extractAuditTraits();
   }, [charactersRef, extractAuditTraits, sessionId]);
 
@@ -114,24 +110,7 @@ export function useConsistencyAudit({
     auditCancel.current = true;
   }, []);
 
-  const jumpToTurn = useCallback(
-    (turnId: string): void => {
-      setAuditOpen(false);
-      setHighlightTurnId(turnId);
-      window.setTimeout(
-        () =>
-          document
-            .getElementById(`turn-${turnId}`)
-            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
-        80
-      );
-    },
-    [setHighlightTurnId]
-  );
-
   return {
-    auditOpen,
-    setAuditOpen,
     auditTraits,
     setAuditTraits,
     auditReport,
@@ -139,9 +118,8 @@ export function useConsistencyAudit({
     auditExtracting,
     auditJudge,
     extractAuditTraits,
-    openAudit,
+    loadAudit,
     startAudit,
     cancelAudit,
-    jumpToTurn,
   };
 }

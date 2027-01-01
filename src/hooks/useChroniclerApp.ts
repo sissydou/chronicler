@@ -12,9 +12,17 @@ import type {
 import { VisionDescriber } from "../lib/vision/describe";
 import { prepareImage } from "../lib/vision/prepare";
 import { putImage } from "../lib/vision/attachments";
-import type { DescribeUi } from "../components/Chat/ChatPane";
-import { parseCard } from "../lib/cards/parser";
-import { decomposeCard, buildSystemPrompt } from "../lib/cards/decompose";
+import type { DescribeUi } from "../lib/vision/types";
+import { useRoute } from "../lib/ui/use-route";
+import type { View } from "../lib/ui/route";
+import { useAsk } from "../components/ui/Dialog";
+import { characterIdFor } from "../lib/cards/decompose";
+import { createCharacter, updateCharacter, type ParsedCard } from "../lib/cards/character";
+import { fillNames } from "../lib/cards/names";
+import { loadLore, saveLore } from "../lib/cards/lore";
+import { parseSuggestions } from "../lib/art/suggestions";
+import { shrinkPicture } from "../lib/art/image";
+import { removeArt, worldKey } from "../lib/art/store";
 import { YantrikClient, type YantrikDBTransport } from "../lib/yantrikdb/client";
 import { InMemoryTransport } from "../lib/yantrikdb/memory-transport";
 import { McpTransport } from "../lib/yantrikdb/mcp-transport";
@@ -58,12 +66,11 @@ import {
   saveWorld,
 } from "../lib/worlds/store";
 import { buildStoryCharacter } from "../lib/story/factory";
-import { DEMOS, type DemoKey } from "../lib/cards/demos";
+import { demoCard, type DemoKey } from "../lib/cards/demos";
 import {
   DEFAULT_PRESET_ID,
   PRESETS,
   resolvePreset,
-  samplingMatchesPreset,
   type PresetId,
 } from "../lib/sampling/presets";
 import { startSession } from "../lib/session/lifecycle";
@@ -114,7 +121,7 @@ import {
   type ChroniclerConfig,
   type UserPersona,
 } from "../lib/config";
-import { soloScene, addParticipant, type Scene } from "../lib/orchestrator/scene";
+import { soloScene, groupScene, addParticipant, type Scene } from "../lib/orchestrator/scene";
 import {
   listSessions,
   saveSessionMeta,
@@ -125,6 +132,7 @@ import {
   listCharacters,
   deleteCharacter,
   saveCharacter as storeSaveCharacter,
+  withWorlds,
   type SessionMeta,
 } from "../lib/session/store";
 import {
@@ -133,7 +141,7 @@ import {
   buildBackup,
   parseBackup,
 } from "../lib/session/export";
-import type { ThinkTrigger } from "../components/Inspector/ThinkPanel";
+import type { ThinkTrigger } from "../lib/memory/inspect";
 import {
   buildProvider,
   createRuntimeServices,
@@ -147,36 +155,43 @@ import { useSceneVisuals } from "./useSceneVisuals";
 import { useInspectorDomain } from "./useInspectorDomain";
 import { useConsistencyAudit } from "./useConsistencyAudit";
 
-const SIDEBAR_STORAGE_KEY = "chronicler:desktop-sidebar-open";
-
-function readDesktopSidebarOpen(): boolean {
-  try {
-    const raw = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-    return raw === null ? true : raw !== "0";
-  } catch {
-    return true;
-  }
+/** Everything the player decides before a story begins. */
+export interface NewGame {
+  cast: Character[];
+  /** Worlds for this story. Unset = each character's own. */
+  worldIds?: string[];
+  personaId?: string;
+  presetId?: PresetId;
+  intensityId?: IntensityId;
+  /** Which of the first character's greetings opens it; -1 = the player does. */
+  greetingIndex?: number;
+  note?: string;
+  noteDepth?: number;
+  title?: string;
 }
 
+/** What the reply being written belongs to. */
+export interface StreamingFor {
+  speaker: string;
+  /** The turn it is another version of. */
+  replaces?: string;
+  /** The turn it continues. */
+  extends?: string;
+}
+
+/** Pages that show one particular save; their address carries its id. */
+const SAVE_VIEWS: readonly View[] = ["chat", "journal", "backstage"];
+
 export function useChroniclerApp() {
-  const { t: tr, localize } = useI18n();
+  const { t: tr, localize, locale } = useI18n();
+  const ask = useAsk();
+  const { route, go, fresh } = useRoute();
 
   // Core app & UI shell state
   const [config, setConfig] = useState<ChroniclerConfig>(defaultConfig);
-  const [view, setView] = useState<"library" | "chat">("chat");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [promptInspectorOpen, setPromptInspectorOpen] = useState(false);
-  const [browseGrimoireOpen, setBrowseGrimoireOpen] = useState(false);
+  const [booted, setBooted] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
-  const [lorebookCharacterId, setLorebookCharacterId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState<boolean>(
-    readDesktopSidebarOpen
-  );
-  const [inspectorTab, setInspectorTab] = useState<string>("memory");
 
   // Chat & session state
   const [lastPromptCapture, setLastPromptCapture] = useState<PromptCapture | null>(null);
@@ -188,6 +203,7 @@ export function useChroniclerApp() {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [thinking, setThinking] = useState(false);
   const [streamingText, setStreamingText] = useState<string | undefined>(undefined);
+  const [streamingFor, setStreamingFor] = useState<StreamingFor | null>(null);
   const [highlightTurnId, setHighlightTurnId] = useState<string | undefined>(undefined);
   const [recap, setRecap] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -198,12 +214,12 @@ export function useChroniclerApp() {
   const [activePresetId, setActivePresetId] = useState<PresetId>(DEFAULT_PRESET_ID);
   const [activeIntensityId, setActiveIntensityId] =
     useState<IntensityId>(DEFAULT_INTENSITY_ID);
-  const [intensitySnippetsVersion, setIntensitySnippetsVersion] = useState(0);
+  const [, setIntensitySnippetsVersion] = useState(0);
   const [activePersonaId, setActivePersonaId] = useState<string | null>(null);
   const [authorNote, setAuthorNote] = useState<string>("");
   const [authorNoteDepth, setAuthorNoteDepth] = useState<number>(0);
-  const [authorNoteOpen, setAuthorNoteOpen] = useState(false);
   const [greetingIndex, setGreetingIndex] = useState<number>(0);
+  const [sessionWorldIds, setSessionWorldIds] = useState<string[] | undefined>(undefined);
 
   // Collections
   const [sessions, setSessions] = useState<SessionMeta[]>([]);
@@ -268,18 +284,6 @@ export function useChroniclerApp() {
     return activePersona(config);
   }, [activePersonaId, config]);
 
-  const toggleDesktopSidebar = useCallback(() => {
-    setDesktopSidebarOpen((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }, []);
-
   // Sub-hooks
   const { grimoireHostRef, grimoireSlashCommands, grimoireVersion, onSlashCommand } =
     useGrimoireHost({
@@ -290,7 +294,7 @@ export function useChroniclerApp() {
       setTurns,
     });
 
-  const { generatedPortraits, backdropUrl, imageStatus, redrawBackdrop } =
+  const { drawSprite, generatedPortraits, backdropUrl, imageStatus, redrawBackdrop } =
     useSceneVisuals({
       config,
       characters,
@@ -331,7 +335,6 @@ export function useChroniclerApp() {
     charactersRef,
     turnsRef,
     deriveCoreTraitsForCharacter: inspector.deriveCoreTraitsForCharacter,
-    setHighlightTurnId,
   });
 
   const rebuildRuntime = useCallback(
@@ -381,10 +384,8 @@ export function useChroniclerApp() {
     const chars = listCharacters();
     setLibraryCharacters(chars);
     setWorlds(listWorlds());
-    if (chars.length > 0) setView("library");
-    if (shouldShowWizard(cfg)) {
-      setWizardOpen(true);
-    }
+    if (!route) go({ view: shouldShowWizard(cfg) ? "welcome" : "library" }, { replace: true });
+    setBooted(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -436,6 +437,8 @@ export function useChroniclerApp() {
     const stored = sessionId ? loadChronicle(sessionId) : emptyStory();
     chronicleRef.current = stored;
     setChronicle(stored);
+    // It belongs to the save that was open until now.
+    setLastPromptCapture(null);
     if (sessionId) {
       const t = window.setTimeout(() => void extendChronicle(), 1500);
       return () => window.clearTimeout(t);
@@ -452,6 +455,10 @@ export function useChroniclerApp() {
         author_note: authorNote,
         author_note_depth: authorNoteDepth,
         intensity_id: activeIntensityId,
+        persona_id: activePersonaId ?? undefined,
+        preset_id: activePresetId,
+        world_ids: sessionWorldIds,
+        prev: listSessions().find((s) => s.id === sessionId),
       });
       saveSessionMeta(meta);
       setSessions(listSessions());
@@ -465,12 +472,15 @@ export function useChroniclerApp() {
     authorNote,
     authorNoteDepth,
     activeIntensityId,
+    activePersonaId,
+    activePresetId,
+    sessionWorldIds,
   ]);
 
-  // Dismiss preset toast after 2.4s
+  // Dismiss preset toast after 3.5s
   useEffect(() => {
     if (!presetToast) return;
-    const t = setTimeout(() => setPresetToast(null), 2400);
+    const t = setTimeout(() => setPresetToast(null), 3500);
     return () => clearTimeout(t);
   }, [presetToast]);
 
@@ -517,56 +527,46 @@ export function useChroniclerApp() {
 
   const dismissWizard = useCallback((): void => {
     markWizardDismissed();
-    setWizardOpen(false);
   }, []);
 
   // Worlds CRUD
-  const onCreateWorld = useCallback((): void => {
-    const name = prompt(tr("app.nameThisWorld"), "Salt Coast")?.trim();
-    if (!name) return;
-    const world: World = {
-      id: newWorldId(),
-      name,
-      created_at: new Date().toISOString(),
-    };
+  const createWorld = useCallback((name: string, description?: string): World => {
+    const world: World = { id: newWorldId(), name, description, created_at: new Date().toISOString() };
     saveWorld(world);
     setWorlds(listWorlds());
-  }, [tr]);
-
-  const onEditWorld = useCallback(
-    (id: string): void => {
-      const w = worlds.find((x) => x.id === id);
-      if (!w) return;
-      const name = prompt(tr("app.renameWorld"), w.name)?.trim();
-      if (!name || name === w.name) return;
-      saveWorld({ ...w, name });
-      setWorlds(listWorlds());
-    },
-    [tr, worlds]
-  );
-
-  const onDeleteWorld = useCallback(
-    (id: string): void => {
-      storeDeleteWorld(id);
-      const updated = libraryCharacters.map((c) =>
-        (c.world_ids ?? []).includes(id)
-          ? { ...c, world_ids: (c.world_ids ?? []).filter((w) => w !== id) }
-          : c
-      );
-      for (const c of updated) {
-        if (c.world_ids !== libraryCharacters.find((x) => x.id === c.id)?.world_ids) {
-          storeSaveCharacter(c);
-        }
-      }
-      setLibraryCharacters(listCharacters());
-      setWorlds(listWorlds());
-    },
-    [libraryCharacters]
-  );
-
-  const onEditWorldLorebook = useCallback((id: string): void => {
-    setLorebookCharacterId(id);
+    return world;
   }, []);
+
+  const updateWorld = useCallback((world: World): void => {
+    saveWorld(world);
+    setWorlds(listWorlds());
+  }, []);
+
+  const setWorldCharacters = useCallback((worldId: string, characterIds: string[]): void => {
+    for (const c of listCharacters()) {
+      const has = (c.world_ids ?? []).includes(worldId);
+      const wanted = characterIds.includes(c.id);
+      if (has === wanted) continue;
+      storeSaveCharacter({
+        ...c,
+        world_id: !wanted && c.world_id === worldId ? undefined : c.world_id,
+        world_ids: wanted ? [...(c.world_ids ?? []), worldId] : (c.world_ids ?? []).filter((w) => w !== worldId),
+      });
+    }
+    setLibraryCharacters(listCharacters());
+  }, []);
+
+  /** Removes the world, its entries and its picture. Characters only leave it. */
+  const deleteWorld = useCallback(
+    async (id: string): Promise<void> => {
+      setWorldCharacters(id, []);
+      storeDeleteWorld(id);
+      setWorlds(listWorlds());
+      await removeArt(worldKey(id));
+      await saveLore(clientRef.current, id, await loadLore(clientRef.current, id), []).catch(() => undefined);
+    },
+    [setWorldCharacters]
+  );
 
   // Scene Intensity
   const effectiveIntensitySnippet = useCallback((id: IntensityId): string => {
@@ -677,20 +677,6 @@ export function useChroniclerApp() {
     [config.user_personas, sessionId, sessions]
   );
 
-  const isSamplingCustom = useMemo((): boolean => {
-    const provider = activeProvider(config);
-    if (!provider) return false;
-    const resolved = resolvePreset(activePresetId, provider);
-    const current = {
-      temperature: provider.temperature,
-      top_p: provider.top_p,
-      top_k: provider.top_k,
-      min_p: provider.min_p,
-      repetition_penalty: provider.repetition_penalty,
-    };
-    return !samplingMatchesPreset(current, resolved);
-  }, [activePresetId, config]);
-
   // Recap
   const refreshRecapFor = useCallback(async (char: Character): Promise<void> => {
     if (!hasStoryHistory(listSessions(), char.id)) {
@@ -712,142 +698,166 @@ export function useChroniclerApp() {
   }, []);
 
   // Character & Session Lifecycle
-  const addCharacter = useCallback(
-    async (char: Character, systemPrompt: string) => {
-      storeSaveCharacter({ ...char, system_prompt: systemPrompt });
+
+  /** Ends the reply being written. Called before another save opens, so that a
+   *  late reply can never land in the wrong one. */
+  const cancelRun = useCallback((): void => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setThinking(false);
+    setStreamingText(undefined);
+    setStreamingFor(null);
+  }, []);
+
+  const keepCharacter = useCallback(
+    (c: Character): Character => {
+      if (!storeSaveCharacter(c)) throw new Error(tr("import.storageFull"));
       setLibraryCharacters(listCharacters());
-      setCharacters((prev) => {
-        if (prev.some((c) => c.id === char.id)) return prev;
-        const next = [...prev, char];
-        if (prev.length === 0) {
-          const s = soloScene(char.id);
-          setScene(s);
-          setNextSpeakerId(char.id);
-          startSession(clientRef.current, {
-            user_id: "user",
-            character_ids: [char.id],
-            world_id: char.world_id,
-          }).then((ss) => {
-            setSessionId(ss.id);
-            const greetings = char.greetings ?? [];
-            if (greetings.length > 0) {
-              setGreetingIndex(0);
-              setTurns([
-                {
-                  id: crypto.randomUUID(),
-                  role: "assistant",
-                  speaker: char.id,
-                  content: greetings[0],
-                  created_at: new Date().toISOString(),
-                  session_id: ss.id,
-                },
-              ]);
-            }
-          });
-          void refreshRecapFor(char);
-        } else {
-          setScene((s) => (s ? addParticipant(s, char.id) : s));
-        }
-        return next;
-      });
-      setSystemPrompts((prev) => ({ ...prev, [char.id]: systemPrompt }));
+      return c;
     },
-    [refreshRecapFor]
+    [tr]
   );
 
-  const startNewSessionForCharacter = useCallback(
-    async (primary: Character): Promise<void> => {
-      const s = soloScene(primary.id);
-      setScene(s);
-      setNextSpeakerId(primary.id);
-      setAuthorNote("");
-      setGreetingIndex(0);
+  /** Brings a parsed card into the library, or puts it onto a character that is
+   *  already there. Throws with a readable message. */
+  const addCard = useCallback(
+    async (parsed: ParsedCard, opts: { updateId?: string; hidden?: boolean } = {}): Promise<Character> => {
+      const small = parsed.avatar_url ? { ...parsed, avatar_url: await shrinkPicture(parsed.avatar_url) } : parsed;
+      const all = listCharacters();
+      const current = opts.updateId ? all.find((c) => c.id === opts.updateId) : undefined;
+      if (current) return keepCharacter(await updateCharacter(clientRef.current, current, small, opts));
+      const made = await createCharacter(clientRef.current, small, opts);
+      const same = all.find((c) => c.id === made.id);
+      return keepCharacter({ ...same, ...made });
+    },
+    [keepCharacter]
+  );
+
+  /** A built-in character, added to the library the first time. */
+  const addDemo = useCallback(
+    async (key: DemoKey): Promise<Character | null> => {
+      const card = demoCard(key, locale);
+      const here = listCharacters().find((c) => c.id === characterIdFor(card.data.name, JSON.stringify(card)));
+      if (here) return here;
+      setErrorMsg(null);
+      setBusyAction(tr("app.demoLoading", { name: card.data.name }));
+      try {
+        return await addCard({ card, raw_json: JSON.stringify(card) });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error("[chronicler] demo load failed:", err);
+        setErrorMsg(`${tr("app.demoLoadFailed", { msg })} ${config.yantrikdb.kind === "mcp" ? tr("app.checkDemoBackend") : ""}`.trim());
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [addCard, config.yantrikdb.kind, locale, tr]
+  );
+
+  const startGame = useCallback(
+    async (game: NewGame): Promise<void> => {
+      const cast = withWorlds(game.cast, game.worldIds);
+      const primary = cast[0];
+      if (!primary) return;
+      cancelRun();
+      setErrorMsg(null);
       setRecap("");
       const ss = await startSession(clientRef.current, {
         user_id: "user",
-        character_ids: [primary.id],
+        character_ids: cast.map((c) => c.id),
         world_id: primary.world_id,
       });
-      setSessionId(ss.id);
-      const greetings = primary.greetings ?? [];
-      setTurns(
-        greetings.length > 0
-          ? [
-              {
-                id: crypto.randomUUID(),
-                role: "assistant",
-                speaker: primary.id,
-                content: greetings[0],
-                created_at: new Date().toISOString(),
-                session_id: ss.id,
-              },
-            ]
-          : []
+      const newScene = cast.length > 1 ? groupScene(cast.map((c) => c.id)) : soloScene(primary.id);
+      const at = game.greetingIndex ?? 0;
+      const me = config.user_personas?.find((p) => p.id === game.personaId) ?? activePersona(config);
+      const greeting = primary.greetings?.[at] && fillNames(primary.greetings[at], primary.name, me.name);
+      const opening: ChatTurn[] = greeting
+        ? [{ id: crypto.randomUUID(), role: "assistant", speaker: primary.id, content: greeting, created_at: new Date().toISOString(), session_id: ss.id }]
+        : [];
+      const presetId = game.presetId ?? (config.default_preset_id as PresetId | undefined) ?? DEFAULT_PRESET_ID;
+      const intensityId = game.intensityId ?? (config.default_intensity_id as IntensityId | undefined) ?? DEFAULT_INTENSITY_ID;
+      saveTurns(ss.id, opening);
+      saveSessionMeta(
+        metaFromScene(ss.id, newScene, cast, opening, {
+          title: game.title?.trim() || undefined,
+          greeting_index: Math.max(0, at),
+          author_note: game.note,
+          author_note_depth: game.noteDepth,
+          intensity_id: intensityId,
+          persona_id: game.personaId,
+          preset_id: presetId,
+          world_ids: game.worldIds,
+        })
       );
-      await inspector.refreshMemories();
-      await inspector.refreshThinkPanel(`character:${primary.id}`);
+      setSessions(listSessions());
+      setCharacters(cast);
+      setSystemPrompts(Object.fromEntries(cast.map((c) => [c.id, c.system_prompt ?? ""])));
+      setScene(newScene);
+      setSessionWorldIds(game.worldIds);
+      setNextSpeakerId(primary.id);
+      setAuthorNote(game.note ?? "");
+      setAuthorNoteDepth(game.noteDepth ?? 0);
+      setGreetingIndex(Math.max(0, at));
+      setActiveIntensityId(intensityId);
+      setActivePersonaId(game.personaId ?? null);
+      sessionPersonaIdRef.current = game.personaId;
+      personaRef.current = me;
+      onPickPreset(presetId, { silent: true, persist: false });
+      setTurns(opening);
+      setSessionId(ss.id);
+      go({ view: "chat", id: ss.id });
+      void inspector.refreshMemories();
+      void inspector.refreshThinkPanel(`character:${primary.id}`);
       void refreshRecapFor(primary);
     },
-    [inspector, refreshRecapFor]
+    [cancelRun, config, go, inspector, onPickPreset, refreshRecapFor]
   );
 
-  const onStartStory = useCallback(async (): Promise<void> => {
-    const title = prompt(tr("app.titleThisStoryOptional"), "Untitled story")?.trim();
-    if (title === undefined) return;
-    const story = buildStoryCharacter({ title: title || undefined });
-    storeSaveCharacter(story);
-    setLibraryCharacters(listCharacters());
-    setCharacters([story]);
-    setSystemPrompts((p) => ({ ...p, [story.id]: story.system_prompt ?? "" }));
-    setView("chat");
-    await startNewSessionForCharacter(story);
-  }, [startNewSessionForCharacter, tr]);
+  const startStory = useCallback(
+    async (opts: { title?: string; scenario?: string; greeting?: string } & Omit<NewGame, "cast" | "greetingIndex">): Promise<void> => {
+      const built = buildStoryCharacter({ title: opts.title?.trim() || tr("start.untitled"), scenario: opts.scenario?.trim() || undefined, world_ids: opts.worldIds });
+      const story = keepCharacter({ ...built, description: tr("start.storyBlurb"), greetings: [opts.greeting?.trim() || tr("start.storyOpening")] });
+      await startGame({ ...opts, title: undefined, cast: [story] });
+    },
+    [keepCharacter, startGame, tr]
+  );
 
-  const startNewSession = useCallback(async (): Promise<void> => {
-    if (characters.length === 0) return;
-    const primary = characters[0];
-    const s = soloScene(primary.id);
-    setScene(s);
-    setNextSpeakerId(primary.id);
-    setAuthorNote("");
-    setGreetingIndex(0);
-    const ss = await startSession(clientRef.current, {
-      user_id: "user",
-      character_ids: [primary.id],
-      world_id: primary.world_id,
-    });
-    setSessionId(ss.id);
-    const greetings = primary.greetings ?? [];
-    setTurns(
-      greetings.length > 0
-        ? [
-            {
-              id: crypto.randomUUID(),
-              role: "assistant",
-              speaker: primary.id,
-              content: greetings[0],
-              created_at: new Date().toISOString(),
-              session_id: ss.id,
-            },
-          ]
-        : []
-    );
-    await refreshRecapFor(primary);
-  }, [characters, refreshRecapFor]);
+  /** Someone from the library walks into the scene. They know only what is said
+   *  from here on. */
+  const inviteCharacter = useCallback(
+    (id: string): void => {
+      const c = listCharacters().find((x) => x.id === id);
+      if (!c || !scene || charactersRef.current.some((x) => x.id === id)) return;
+      setCharacters((cs) => [...cs, ...withWorlds([c], sessionWorldIds)]);
+      setSystemPrompts((p) => ({ ...p, [id]: c.system_prompt ?? "" }));
+      setScene(addParticipant(scene, id));
+      setNextSpeakerId(id);
+    },
+    [scene, sessionWorldIds]
+  );
 
   const switchSession = useCallback(
-    async (id: string): Promise<void> => {
-      const meta = sessions.find((s) => s.id === id);
-      if (!meta) return;
+    async (id: string): Promise<boolean> => {
+      const meta = listSessions().find((s) => s.id === id);
+      if (!meta) return false;
+      cancelRun();
+      setErrorMsg(null);
       await getSyncEngine()?.ensureLocal(`chronicler.session.${meta.id}.turns`);
       const stored = listCharacters();
-      const chars = meta.character_ids
-        .map((cid) => stored.find((c) => c.id === cid))
-        .filter((c): c is Character => !!c);
+      const known = new Set(listWorlds().map((w) => w.id));
+      const worldIds = meta.world_ids?.filter((w) => known.has(w));
+      const chars = withWorlds(
+        meta.character_ids
+          .map((cid) => stored.find((c) => c.id === cid))
+          .filter((c): c is Character => !!c),
+        worldIds
+      );
       if (chars.length === 0) {
         setErrorMsg(tr("app.sessionOrphan", { title: meta.title }));
-        return;
+        return false;
       }
+      setSessionWorldIds(worldIds);
       setCharacters(chars);
       const prompts: Record<string, string> = {};
       for (const c of chars) prompts[c.id] = c.system_prompt ?? "";
@@ -884,9 +894,31 @@ export function useChroniclerApp() {
       void onPickPreset(restored, { silent: true, persist: false });
       const primary = chars[0];
       void refreshRecapFor(primary);
+      return true;
     },
-    [config, onPickPreset, refreshRecapFor, sessions, tr]
+    [cancelRun, config, onPickPreset, refreshRecapFor, tr]
   );
+
+  // The address says which save is open. Opening one is a change of address;
+  // this is the only place that follows it, so Back and reload work too.
+  const inSave = !!route && SAVE_VIEWS.includes(route.view);
+  const wantedSave = inSave ? route.id : undefined;
+  const openingSave = useRef<string | null>(null);
+  useEffect(() => {
+    if (!booted || !inSave || !route) return;
+    if (!wantedSave) {
+      if (sessionId) go({ ...route, id: sessionId }, { replace: true });
+      // Backstage has plugins, which don't need an open save.
+      else if (route.view !== "backstage") go({ view: "library" }, { replace: true });
+      return;
+    }
+    if (wantedSave === sessionId || openingSave.current === wantedSave) return;
+    openingSave.current = wantedSave;
+    void switchSession(wantedSave).then((ok) => {
+      openingSave.current = null;
+      if (!ok) go({ view: "saves" }, { replace: true });
+    });
+  }, [booted, go, inSave, route, sessionId, switchSession, wantedSave]);
 
   const onRenameSession = useCallback(
     (id: string, title: string) => {
@@ -903,12 +935,13 @@ export function useChroniclerApp() {
       storeDeleteSession(id);
       setSessions(listSessions());
       if (id === sessionId) {
+        cancelRun();
         setSessionId(null);
         setTurns([]);
         setScene(null);
       }
     },
-    [sessionId]
+    [cancelRun, sessionId]
   );
 
   const onChangeGreeting = useCallback(
@@ -919,92 +952,10 @@ export function useChroniclerApp() {
       if (!greetings[nextIdx]) return;
       setGreetingIndex(nextIdx);
       if (turns.length === 1 && turns[0].role === "assistant") {
-        setTurns([{ ...turns[0], content: greetings[nextIdx] }]);
+        setTurns([{ ...turns[0], content: fillNames(greetings[nextIdx], primary.name, currentPersona().name) }]);
       }
     },
-    [characters, turns]
-  );
-
-  const onImportCard = useCallback(
-    async (file: File) => {
-      setErrorMsg(null);
-      setBusyAction(tr("app.importingCard", { file: file.name }));
-      try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const parsed = await parseCard(bytes);
-        const decomposed = await decomposeCard(
-          clientRef.current,
-          parsed.card,
-          parsed.raw_json,
-          { session_id: "import", user_id: "user" }
-        );
-        const char: Character = {
-          id: decomposed.character_id,
-          name: decomposed.name,
-          world_id: decomposed.world_id,
-          description: parsed.card.data.description,
-          personality: parsed.card.data.personality,
-          scenario: parsed.card.data.scenario,
-          mes_example: parsed.card.data.mes_example,
-          tags: parsed.card.data.tags,
-          avatar_url: parsed.avatar_url,
-          greetings: decomposed.greetings,
-          raw_card: parsed.raw_json,
-        };
-        await addCharacter(char, buildSystemPrompt(parsed.card));
-        void inspector.refreshMemories();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error("[chronicler] card import failed:", err);
-        setErrorMsg(
-          `${tr("app.cardImportFailed", { msg })} ${
-            config.yantrikdb.kind === "mcp" ? tr("app.checkMemoryBackend") : ""
-          }`.trim()
-        );
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [addCharacter, config.yantrikdb.kind, inspector, tr]
-  );
-
-  const loadDemoCharacter = useCallback(
-    async (which: DemoKey = "ren") => {
-      const meta = DEMOS[which];
-      if (!meta) return;
-      setBusyAction(tr("app.demoLoading", { name: meta.label }));
-      const fakeCard = meta.card;
-      const rawJson = JSON.stringify(fakeCard);
-      setErrorMsg(null);
-      try {
-        const decomposed = await decomposeCard(
-          clientRef.current,
-          fakeCard,
-          rawJson,
-          { session_id: "import", user_id: "user" }
-        );
-        const char: Character = {
-          id: decomposed.character_id,
-          name: fakeCard.data.name,
-          world_id: decomposed.world_id,
-          description: fakeCard.data.description,
-          greetings: decomposed.greetings,
-        };
-        await addCharacter(char, buildSystemPrompt(fakeCard));
-        void inspector.refreshMemories();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error("[chronicler] demo load failed:", err);
-        setErrorMsg(
-          `${tr("app.demoLoadFailed", { msg })} ${
-            config.yantrikdb.kind === "mcp" ? tr("app.checkDemoBackend") : ""
-          }`.trim()
-        );
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [addCharacter, config.yantrikdb.kind, inspector, tr]
+    [characters, currentPersona, turns]
   );
 
   // Scene board & ledger background updates
@@ -1092,8 +1043,11 @@ export function useChroniclerApp() {
       }
       setThinking(true);
       setStreamingText("");
+      setStreamingFor({ speaker: speakerChar.id, replaces: opts.asSwipeOf?.id, extends: opts.appendTo?.id });
       const abort = new AbortController();
       abortRef.current = abort;
+      // Another save may be open by the time the reply is done.
+      const current = () => abortRef.current === abort && liveSessionRef.current === sessionId;
 
       let storyBeat: string | undefined;
       if (
@@ -1171,7 +1125,9 @@ export function useChroniclerApp() {
             mcpEnabledResources: resolveEnabledResources(
               loadCharacterResourceOptIn(speakerChar.id)
             ),
-            onChunk: (_chunk, accumulated) => setStreamingText(accumulated),
+            onChunk: (_chunk, accumulated) => {
+              if (current()) setStreamingText(accumulated);
+            },
             signal: abort.signal,
             sceneStatus: renderSceneStatus(sceneBoardRef.current),
             storyBeat,
@@ -1183,6 +1139,7 @@ export function useChroniclerApp() {
           }
         );
 
+        if (!current()) return;
         setLastPromptCapture(orchestrator.getLastPromptCapture());
         if (tool_invocations.length > 0) {
           const toolBubbles: ChatTurn[] = tool_invocations.map((inv) => ({
@@ -1277,14 +1234,17 @@ export function useChroniclerApp() {
           })
           .catch(() => undefined);
       } catch (err) {
-        if (abort.signal.aborted) return;
+        if (abort.signal.aborted || !current()) return;
         const msg = err instanceof Error ? err.message : String(err);
         console.error("[chronicler] turn failed:", err);
         setErrorMsg(tr("app.turnFailed", { msg }));
       } finally {
-        if (abortRef.current === abort) abortRef.current = null;
-        setThinking(false);
-        setStreamingText(undefined);
+        if (abortRef.current === abort) {
+          abortRef.current = null;
+          setThinking(false);
+          setStreamingText(undefined);
+          setStreamingFor(null);
+        }
       }
     },
     [
@@ -1378,9 +1338,11 @@ export function useChroniclerApp() {
           /* ignore */
         }
         if (!ok) {
-          ok = window.confirm(
-            tr("app.sendImageConfirm", { provider: vp.label, model: vp.model })
-          );
+          ok = await ask.confirm({
+            title: tr("chat.sendImageTitle"),
+            body: tr("app.sendImageConfirm", { provider: vp.label, model: vp.model }),
+            action: tr("play.send"),
+          });
           if (!ok) return { ok: false, error: tr("app.cancelledTheImageWasNotSent") };
           try {
             window.localStorage.setItem(key, "1");
@@ -1434,7 +1396,7 @@ export function useChroniclerApp() {
         warning,
       };
     },
-    [config, currentSession, tr]
+    [ask, config, currentSession, tr]
   );
 
   const onPacingChange = useCallback(
@@ -1596,7 +1558,7 @@ export function useChroniclerApp() {
           scene_created_at: scene.created_at,
         }),
         id: forkSessionId,
-        title: `${sessions.find((s) => s.id === sessionId)?.title ?? "session"} ↱ fork`,
+        title: `${sessions.find((s) => s.id === sessionId)?.title ?? "session"}${tr("chat.forkSuffix")}`,
         last_at: now,
         turn_count: forkTurns.length,
         preview:
@@ -1613,8 +1575,10 @@ export function useChroniclerApp() {
       setSessions(listSessions());
       setSessionId(forkSessionId);
       setTurns(forkTurns);
+      go({ view: "chat", id: forkSessionId });
+      setPresetToast(tr("chat.forked"));
     },
-    [authorNote, characters, greetingIndex, scene, sessionId, sessions]
+    [authorNote, characters, go, greetingIndex, scene, sessionId, sessions, tr]
   );
 
   const onRegenerate = useCallback(
@@ -1684,61 +1648,61 @@ export function useChroniclerApp() {
     [characters, runAssistantTurn, sessionId]
   );
 
-  const onImpersonate = useCallback(
-    async (currentDraft: string): Promise<string | null> => {
-      if (characters.length === 0 || !scene) return null;
-      const speakerChar = characters.find(
-        (c) => c.id === (nextSpeakerId ?? characters[0].id)
-      );
-      if (!speakerChar) return null;
-      const cur = currentPersona();
-      const personaName = cur.name;
-      const personaDesc = cur.description ?? "";
-      const history = turnsRef.current
-        .slice(-8)
-        .map((t) => {
-          const label = t.role === "user" ? personaName : speakerChar.name;
-          return `${label}: ${t.content}`;
-        })
-        .join("\n\n");
-      const system =
-        `You are writing the next message for a USER playing as "${personaName}" in a roleplay scene with "${speakerChar.name}". ` +
-        (personaDesc
-          ? `Character info for the user you are playing: ${personaDesc}. `
-          : "") +
-        "Output ONLY the user's next message — no quotes, no meta commentary, no narration headers. " +
-        "Keep it natural and in-scene, roughly 1-3 sentences. " +
-        (currentDraft
-          ? `Continue or rewrite this partial draft:\n${currentDraft}`
-          : "Invent a natural next line.");
-      try {
-        const reply = await providerRef.current.chat({
-          model: modelRef.current,
-          system,
-          session_id: sessionId ?? undefined,
-          messages: [
-            {
-              role: "user",
-              content:
-                "SCENE SO FAR (last few turns):\n\n" +
-                (history || "(no prior turns yet — open the scene)"),
-            },
-          ],
-          max_tokens: limit("reply.impersonate_tokens"),
-          sampling: samplingRef.current,
-        });
-        return reply.content.trim();
-      } catch (err) {
-        setErrorMsg(
-          tr("app.impersonateError", {
-            error: err instanceof Error ? err.message : String(err),
-          })
-        );
-        return null;
-      }
+  /** Asks again after a reply that never came. */
+  const onRetry = useCallback(async (): Promise<void> => {
+    const ts = turnsRef.current;
+    const last = ts[ts.length - 1];
+    const who = characters.find((c) => c.id === nextSpeakerId) ?? characters[0];
+    if (last?.role !== "user" || !who) return;
+    setErrorMsg(null);
+    await runAssistantTurn(ts, last, who);
+  }, [characters, nextSpeakerId, runAssistantTurn]);
+
+  /** Lets someone in the scene speak without the player saying anything first. */
+  const onLetSpeak = useCallback(
+    async (id: string): Promise<void> => {
+      const who = characters.find((c) => c.id === id);
+      if (!who) return;
+      setErrorMsg(null);
+      await runAssistantTurn(turnsRef.current, undefined, who);
     },
-    [characters, currentPersona, nextSpeakerId, scene, sessionId, tr]
+    [characters, runAssistantTurn]
   );
+
+  /** Three things the player could say next, going on from what they have
+   *  typed so far. Empty when the model failed. */
+  const onSuggestLines = useCallback(async (draft = ""): Promise<string[]> => {
+    if (characters.length === 0) return [];
+    if (needsProvider(config)) {
+      setErrorMsg(tr("notice.noModel"));
+      return [];
+    }
+    const me = currentPersona();
+    const nameOf = (t: ChatTurn) => (t.role === "user" ? me.name : characters.find((c) => c.id === t.speaker)?.name ?? "Narrator");
+    const history = turnsRef.current
+      .slice(-8)
+      .map((t) => `${nameOf(t)}: ${t.content}`)
+      .join("\n\n");
+    try {
+      const reply = await providerRef.current.chat({
+        model: modelRef.current,
+        system:
+          `You suggest what the USER, playing "${me.name}", could say next in a roleplay scene with ${characters.map((c) => `"${c.name}"`).join(", ")}. ` +
+          (me.description ? `About ${me.name}: ${me.description}. ` : "") +
+          "Give exactly three options, numbered 1 to 3, one per line, each at most one short sentence. Make them lead to different places: one warm, one that pushes the story, one unexpected. " +
+          (draft ? `The user has started typing "${draft}". Every option must finish that line. ` : "") +
+          "Write only what the user says or does, in the language of the scene. No explanations.",
+        session_id: sessionId ?? undefined,
+        messages: [{ role: "user", content: `SCENE SO FAR:\n\n${history || "(the scene has not begun yet)"}` }],
+        max_tokens: limit("reply.impersonate_tokens"),
+        sampling: samplingRef.current,
+      });
+      return parseSuggestions(reply.content);
+    } catch (err) {
+      setErrorMsg(tr("app.impersonateError", { error: err instanceof Error ? err.message : String(err) }));
+      return [];
+    }
+  }, [characters, config, currentPersona, sessionId, tr]);
 
   // Export & Backup
   const onExportSession = useCallback(
@@ -1758,7 +1722,7 @@ export function useChroniclerApp() {
         currentPersona().name
       );
       const safeTitle =
-        meta.title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "session";
+        meta.title.replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-|-$/g, "") || "session";
       const date = new Date(meta.last_at).toISOString().slice(0, 10);
       downloadText(`chronicler-${safeTitle}-${date}.md`, md);
     },
@@ -1799,7 +1763,8 @@ export function useChroniclerApp() {
           saveTurns(s.meta.id, s.turns);
         }
         setSessions(listSessions());
-        alert(
+        setLibraryCharacters(listCharacters());
+        setPresetToast(
           tr("app.backupRestored", {
             characters: backup.characters.length,
             sessions: backup.sessions.length,
@@ -1822,55 +1787,32 @@ export function useChroniclerApp() {
     [rebuildRuntime]
   );
 
-  const onPickCharacterFromLibrary = useCallback(
-    (id: string) => {
-      const latest = sessions
-        .filter((s) => s.character_ids.includes(id))
-        .sort((a, b) => b.last_at.localeCompare(a.last_at))[0];
-      if (latest) {
-        setView("chat");
-        void switchSession(latest.id);
-      } else {
-        const ch = libraryCharacters.find((c) => c.id === id);
-        if (ch) {
-          setCharacters([ch]);
-          setSystemPrompts((p) => ({ ...p, [ch.id]: ch.system_prompt ?? "" }));
-          setView("chat");
-          void startNewSessionForCharacter(ch);
-        }
-      }
+  /** Goes back to the latest save with this character. False if there is none. */
+  const continueWith = useCallback(
+    (id: string): boolean => {
+      const latest = sessions.filter((s) => s.character_ids.includes(id)).sort((a, b) => b.last_at.localeCompare(a.last_at))[0];
+      if (latest) go({ view: "chat", id: latest.id });
+      return !!latest;
     },
-    [libraryCharacters, sessions, startNewSessionForCharacter, switchSession]
-  );
-
-  const onNewSessionForCharacter = useCallback(
-    (id: string) => {
-      const ch = libraryCharacters.find((c) => c.id === id);
-      if (!ch) return;
-      setCharacters([ch]);
-      setSystemPrompts((p) => ({ ...p, [ch.id]: ch.system_prompt ?? "" }));
-      setView("chat");
-      void startNewSessionForCharacter(ch);
-    },
-    [libraryCharacters, startNewSessionForCharacter]
+    [go, sessions]
   );
 
   const onDeleteLibraryCharacter = useCallback((id: string) => {
     deleteCharacter(id);
     setLibraryCharacters(listCharacters());
+    void removeArt((k) => k.startsWith(`sprite:${id}:`));
   }, []);
 
-  const onSaveEditedCharacter = useCallback(async (updated: Character) => {
-    storeSaveCharacter(updated);
-    setLibraryCharacters(listCharacters());
-    setCharacters((cs) => cs.map((c) => (c.id === updated.id ? updated : c)));
+  const onSaveEditedCharacter = useCallback((updated: Character): void => {
+    keepCharacter(updated);
+    setCharacters((cs) => cs.map((c) => (c.id === updated.id ? withWorlds([updated], sessionWorldIds)[0] : c)));
     if (updated.system_prompt) {
       setSystemPrompts((p) => ({
         ...p,
         [updated.id]: updated.system_prompt as string,
       }));
     }
-  }, []);
+  }, [keepCharacter, sessionWorldIds]);
 
   // Global keyboard shortcuts
   useKeyboardShortcuts({
@@ -1879,14 +1821,7 @@ export function useChroniclerApp() {
       else if (searchOpen) {
         setSearchOpen(false);
         setHighlightTurnId(undefined);
-      } else if (lorebookCharacterId) setLorebookCharacterId(null);
-      else if (editingCharacterId) setEditingCharacterId(null);
-      else if (promptInspectorOpen) setPromptInspectorOpen(false);
-      else if (audit.auditOpen) audit.setAuditOpen(false);
-      else if (browseGrimoireOpen) setBrowseGrimoireOpen(false);
-      else if (settingsOpen) setSettingsOpen(false);
-      else if (drawerOpen) setDrawerOpen(false);
-      else if (authorNoteOpen) setAuthorNoteOpen(false);
+      } else if (thinking) stopGeneration();
     },
     onFocusInput: () => {
       const ta = document.querySelector<HTMLTextAreaElement>(
@@ -1895,10 +1830,10 @@ export function useChroniclerApp() {
       ta?.focus();
     },
     onRegenerateLast: () => {
-      const last = [...turnsRef.current]
-        .reverse()
-        .find((t) => t.role === "assistant");
-      if (last) void onRegenerate(last.id);
+      if (route?.view !== "chat" || thinking) return;
+      const last = turnsRef.current[turnsRef.current.length - 1];
+      if (last?.role === "assistant") void onRegenerate(last.id);
+      else if (last?.role === "user") void onRetry();
     },
     onSearch: () => setSearchOpen((v) => !v),
     onHelp: () => setHelpOpen(true),
@@ -1923,16 +1858,6 @@ export function useChroniclerApp() {
       ),
     }),
     [characters, generatedPortraits]
-  );
-
-  const characterAvatars = useMemo(
-    () =>
-      Object.fromEntries(
-        libraryCharacters
-          .filter((c) => c.avatar_url)
-          .map((c) => [c.id, c.avatar_url as string])
-      ),
-    [libraryCharacters]
   );
 
   const visionProp = useMemo(() => {
@@ -1997,42 +1922,26 @@ export function useChroniclerApp() {
 
   const onJumpToSessionFromSearch = useCallback(
     async (newSessionId: string, turnId: string) => {
-      await switchSession(newSessionId);
-      setTimeout(() => {
-        setHighlightTurnId(turnId);
-        const el = document.getElementById(`turn-${turnId}`);
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 100);
+      if (newSessionId !== liveSessionRef.current) await switchSession(newSessionId);
+      go({ view: "chat", id: newSessionId });
+      setHighlightTurnId(turnId);
+      setTimeout(() => document.getElementById(`turn-${turnId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
     },
-    [switchSession]
+    [go, switchSession]
   );
 
   return {
     // State
     config,
-    view,
-    setView,
-    settingsOpen,
-    setSettingsOpen,
-    promptInspectorOpen,
-    setPromptInspectorOpen,
-    browseGrimoireOpen,
-    setBrowseGrimoireOpen,
+    route,
+    go,
+    fresh,
+    opening: inSave && booted && !!wantedSave && wantedSave !== sessionId ? wantedSave : undefined,
+    booted,
     helpOpen,
     setHelpOpen,
     searchOpen,
     setSearchOpen,
-    wizardOpen,
-    editingCharacterId,
-    setEditingCharacterId,
-    lorebookCharacterId,
-    setLorebookCharacterId,
-    drawerOpen,
-    setDrawerOpen,
-    desktopSidebarOpen,
-    toggleDesktopSidebar,
-    inspectorTab,
-    setInspectorTab,
     lastPromptCapture,
     characters,
     sessionId,
@@ -2041,6 +1950,7 @@ export function useChroniclerApp() {
     turns,
     thinking,
     streamingText,
+    streamingFor,
     highlightTurnId,
     setHighlightTurnId,
     recap,
@@ -2048,17 +1958,12 @@ export function useChroniclerApp() {
     setErrorMsg,
     busyAction,
     presetToast,
-    setPresetToast,
     activePresetId,
-    isSamplingCustom,
     activeIntensityId,
-    intensitySnippetsVersion,
     authorNote,
     setAuthorNote,
     authorNoteDepth,
     setAuthorNoteDepth,
-    authorNoteOpen,
-    setAuthorNoteOpen,
     greetingIndex,
     sessions,
     libraryCharacters,
@@ -2073,7 +1978,7 @@ export function useChroniclerApp() {
     redrawBackdrop,
     speakerNames,
     speakerAvatars,
-    characterAvatars,
+    drawSprite,
     visionProp,
 
     // Refs needed by child modals/HUD
@@ -2091,14 +1996,22 @@ export function useChroniclerApp() {
     audit,
 
     // Handlers
+    addCard,
+    addDemo,
+    startGame,
+    startStory,
+    continueWith,
+    inviteCharacter,
+    createWorld,
+    updateWorld,
+    setWorldCharacters,
+    deleteWorld,
+    onRetry,
+    onLetSpeak,
+    onSuggestLines,
     currentPersona,
     applyWizardPatch,
     dismissWizard,
-    onCreateWorld,
-    onEditWorld,
-    onDeleteWorld,
-    onEditWorldLorebook,
-    onStartStory,
     effectiveIntensitySnippet,
     isIntensityDefault,
     onIntensitySelect,
@@ -2106,13 +2019,9 @@ export function useChroniclerApp() {
     onIntensityResetSnippet,
     onPickPreset,
     onSwitchPersona,
-    startNewSession,
-    switchSession,
     onRenameSession,
     onDeleteSession,
     onChangeGreeting,
-    onImportCard,
-    loadDemoCharacter,
     onSlashCommand,
     onPacingChange,
     stopGeneration,
@@ -2123,13 +2032,10 @@ export function useChroniclerApp() {
     onRegenerate,
     onSwipeChange,
     onContinue,
-    onImpersonate,
     onExportSession,
     onExportBackup,
     onImportBackup,
     onSaveSettings,
-    onPickCharacterFromLibrary,
-    onNewSessionForCharacter,
     onDeleteLibraryCharacter,
     onSaveEditedCharacter,
     onEditChapter,

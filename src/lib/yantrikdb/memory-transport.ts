@@ -47,6 +47,21 @@ export class InMemoryTransport implements YantrikDBTransport {
         return { result: JSON.stringify({ status: "ok" }) };
       }
       case "memory": {
+        if (args.action === "get") {
+          const m = this.mems.find((x) => x.rid === args.rid);
+          return { result: JSON.stringify(m ?? { error: "not found" }) };
+        }
+        if (args.action === "list") {
+          const ns = args.namespace ? String(args.namespace) : undefined;
+          const all = this.mems.filter((m) => !ns || m.namespace === ns);
+          const from = Number(args.offset ?? 0);
+          return {
+            result: JSON.stringify({
+              memories: all.slice(from, from + Number(args.limit ?? 100)).map((m) => ({ ...m, type: m.memory_type })),
+              total: all.length,
+            }),
+          };
+        }
         if (args.action === "update_importance") {
           const m = this.mems.find((x) => x.rid === args.rid);
           if (m && typeof args.importance === "number")

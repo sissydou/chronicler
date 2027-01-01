@@ -4,6 +4,7 @@
 //   3. send to LLM
 //   4. write post-turn
 
+import { fillBraces, fillNames } from "../cards/names";
 import { limit } from "../limits";
 import type { LlmProvider } from "../providers";
 import type { MemoryService } from "../memory/service";
@@ -170,8 +171,11 @@ export class Orchestrator {
       }).catch(() => []),
     ]);
     const t1 = performance.now();
-    const { before: loreBefore, after: loreAfter } =
-      partitionByPosition(activatedLore);
+    const me = this.deps.userPersona?.name || "You";
+    const named = (text: string) => fillNames(text, req.character.name, me);
+    const { before: loreBefore, after: loreAfter } = partitionByPosition(
+      activatedLore.map((e) => ({ ...e, content: named(e.content) }))
+    );
 
     const composed = composeContext(retrieval, recent, req.token_budget, {
       getSkillState: this.deps.getSkillState,
@@ -184,7 +188,7 @@ export class Orchestrator {
     const noteInSystemPrompt = depth === 0 ? opts?.authorNote : undefined;
     const rendered = renderContext(
       composed,
-      withAntiConfabulation(characterSystemPrompt, {
+      withAntiConfabulation(named(characterSystemPrompt), {
         userPersona: this.deps.userPersona,
         authorNote: noteInSystemPrompt,
         directorNote: splitOoc(req.user_message?.content ?? "").directives,
@@ -218,6 +222,10 @@ export class Orchestrator {
       const pos = Math.max(0, rendered.history.length - depth);
       rendered.history.splice(pos, 0, noteMsg);
     }
+
+    // Memories taken from a card, and notes, are written with the same marks.
+    rendered.system = fillBraces(rendered.system, req.character.name, me);
+    rendered.history = rendered.history.map((m) => ({ ...m, content: fillBraces(m.content, req.character.name, me) }));
 
     // Capture for the prompt inspector before firing the LLM.
     this.lastCapture = {

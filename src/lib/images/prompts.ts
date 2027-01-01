@@ -31,6 +31,15 @@ export function portraitPrompt(c: PortraitSubject, style = DEFAULT_STYLE): { pro
   return { prompt: parts.filter(Boolean).join(". "), negative: DEFAULT_NEGATIVE };
 }
 
+/** A picture to stand on the stage: one figure on a plain background, so it can
+ *  be cut out afterwards. */
+export function spritePrompt(c: PortraitSubject, style = DEFAULT_STYLE): { prompt: string; negative: string } {
+  const full = tidy(c.description ?? "");
+  const desc = full.length > MAX_DESC ? full.slice(0, MAX_DESC).replace(/\s+\S*$/, "") : full;
+  const parts = [`Full figure of ${c.name}`, desc, "standing, from the head to the thighs, facing the viewer, calm expression, one person, centred on a completely plain light grey background", style];
+  return { prompt: parts.filter(Boolean).join(". "), negative: `${DEFAULT_NEGATIVE}, scenery, furniture, cropped head, several people` };
+}
+
 /** Coarse time-of-day, used both for the prompt and to bound the cache: a
  *  location is drawn at most once per time bucket, however the board words it. */
 export type TimeBucket = "dawn" | "day" | "dusk" | "night";
@@ -62,7 +71,7 @@ export function backdropPrompt(s: SceneState, style = DEFAULT_STYLE): { prompt: 
 }
 
 /** Stable, non-cryptographic key (FNV-1a). Same inputs → same key. */
-export function cacheKey(kind: "portrait" | "backdrop", model: string | undefined, size: string, prompt: string): string {
+export function cacheKey(kind: "portrait" | "backdrop" | "sprite", model: string | undefined, size: string, prompt: string): string {
   let h = 0x811c9dc5;
   const s = `${kind}|${model ?? ""}|${size}|${prompt}`;
   for (let i = 0; i < s.length; i++) {

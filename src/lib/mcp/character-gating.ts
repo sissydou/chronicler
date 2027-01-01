@@ -61,6 +61,22 @@ export function saveCharacterGating(
   }
 }
 
+/** Switches tools on or off. Until something is chosen every tool is allowed,
+ *  so the first switch has to start from all of them. */
+export function setTools(
+  gating: CharacterGating,
+  all: readonly string[],
+  names: readonly string[],
+  on: boolean
+): CharacterGating {
+  const next = new Set(gating.configured ? gating.allowedTools : all);
+  for (const n of names) {
+    if (on) next.add(n);
+    else next.delete(n);
+  }
+  return { configured: true, allowedTools: [...next] };
+}
+
 /** Resolve the effective allowedTools Set for a turn:
  *   - configured=false  → undefined (no filter; orchestrator allows all)
  *   - configured=true   → Set of allowedTools (may be empty = deny all)

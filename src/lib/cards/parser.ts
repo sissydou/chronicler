@@ -76,7 +76,7 @@ function extractCardJsonFromPng(bytes: Uint8Array): string {
             type === "tEXt" ? zeroIdx + 1 : zeroIdx + 2
           );
           const b64 = new TextDecoder("ascii").decode(payloadBytes).trim();
-          return atob(b64);
+          return decodeBase64Text(b64);
         }
       }
     }
@@ -84,6 +84,20 @@ function extractCardJsonFromPng(bytes: Uint8Array): string {
     offset = dataEnd + 4; // skip CRC
   }
   throw new Error("PNG has no ccv3/chara tEXt chunk");
+}
+
+function decodeBase64Text(b64: string): string {
+  // atob gives one character per byte, which garbles anything outside ASCII:
+  // the bytes are UTF-8 and still have to be decoded as such.
+  const binary = atob(b64);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    // Not UTF-8: written by a tool that called btoa() on the JSON directly,
+    // where one character per byte is the right reading.
+    return binary;
+  }
 }
 
 function normalize(parsed: unknown): AnyCard {

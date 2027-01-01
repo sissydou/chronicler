@@ -116,7 +116,17 @@ export function useSceneVisuals({
       );
   }, [config.images, sceneBoardRef]);
 
+  const drawSprite = useCallback(
+    async (c: { name: string; description?: string }): Promise<string> => {
+      const cfg = config.images;
+      if (!cfg?.backend?.base_url) throw new Error("no image backend configured");
+      return (await imageServiceRef.current!.sprite(c, cfg)).url;
+    },
+    [config.images]
+  );
+
   return {
+    drawSprite,
     generatedPortraits,
     backdropUrl,
     imageStatus,

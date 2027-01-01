@@ -77,7 +77,7 @@ Without this UI, character emergence is a claim. With it, the user can audit wha
 - **Core traits** (fuchsia accent): ranked list with star-rating (rank × 5), expand-to-show verifier reasoning + evidence + crystallization timestamp, per-trait disable/enable
 - **Crystallization timeline** (emerald accent): chronological numbered list of traits
 
-**Files:** `src/lib/identity/aggregator.ts` (pure aggregator), `src/components/Inspector/IdentityInspector.tsx`, wired into the inspector strip in `src/App.tsx`.
+**Files:** `src/lib/identity/aggregator.ts` (pure aggregator), `src/components/pages/character/BondTab.tsx` (the character page's “Together” tab).
 
 **Tests:** `tests/identity-aggregator.test.ts` (8 assertions: ordering, disabled-trait marking, missing-skill handling, cross-character isolation).
 

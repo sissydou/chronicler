@@ -13,7 +13,7 @@ import {
   type CoreTraitPromotion,
 } from "../skills/core-trait-promotions";
 import type { SelfModel } from "./self-model-types";
-import type { InspectorSkill } from "../../components/Inspector/SkillInspector";
+import type { InspectorSkill } from "../skills/inspect";
 
 export interface InspectorCoreTrait {
   skill_id: string;

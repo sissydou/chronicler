@@ -91,6 +91,22 @@ export interface Character {
   system_prompt?: string;
   /** Original card JSON (for round-trip export). */
   raw_card?: string;
+  /** False when the player refused the card author's hidden instruction. */
+  hidden_prompt?: boolean;
+  /** Theme colour (hex). Unset = one picked from the id, see lib/art/palette. */
+  color?: string;
+  /** How the character stands on the stage. The pictures themselves live in
+   *  IndexedDB (lib/art/store). */
+  art?: {
+    /** Size in percent of the default. */
+    scale?: number;
+    /** Percent of the stage height to move up (negative: down). */
+    lift?: number;
+    /** Faces whose picture has a background and is framed like a card. */
+    flat?: string[];
+  };
+  /** The face for each greeting, in the order of `greetings`. */
+  greeting_moods?: string[];
 }
 
 export interface Session {

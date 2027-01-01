@@ -2,7 +2,7 @@
 
 **A local-first alternative to SillyTavern, RisuAI, and Faraday, built around memory that survives long campaigns.**
 
-[![Docker images](https://img.shields.io/badge/docker-ghcr.io-blue?logo=docker)](https://github.com/orgs/yantrikos/packages)
+[![Docker images](https://img.shields.io/badge/docker-ghcr.io-blue?logo=docker)](https://github.com/sissydou?tab=packages&repo_name=chronicler)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-53%2F53%20green-brightgreen)](#develop)
 
@@ -21,17 +21,17 @@ Chronicler is an open-source, self-hosted **AI roleplay and character-chat app**
 **Fastest — one file, no clone:**
 
 ```bash
-curl -O https://raw.githubusercontent.com/yantrikos/chronicler/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/sissydou/chronicler/main/docker-compose.yml
 docker compose up -d
 open http://localhost:3001
 ```
 
-Docker pulls both published images (~500 MB total) from [GitHub Container Registry](https://github.com/orgs/yantrikos/packages) and starts the stack. First boot waits ~60s for YantrikDB to finish loading its embedding model.
+Docker pulls both published images (~500 MB total) from [GitHub Container Registry](https://github.com/sissydou?tab=packages&repo_name=chronicler) and starts the stack. First boot waits ~60s for YantrikDB to finish loading its embedding model.
 
 **Or clone for development:**
 
 ```bash
-git clone https://github.com/yantrikos/chronicler && cd chronicler
+git clone https://github.com/sissydou/chronicler && cd chronicler
 docker compose up -d
 ```
 
@@ -41,8 +41,8 @@ docker compose up -d
 
 | Image | Purpose | Size |
 |---|---|---|
-| `ghcr.io/yantrikos/chronicler:latest` | Web + API proxy | ~270 MB |
-| `ghcr.io/yantrikos/chronicler-yantrikdb:latest` | YantrikDB MCP server + CPU-only torch | ~1.9 GB |
+| `ghcr.io/sissydou/chronicler:latest` | Web + API proxy | ~270 MB |
+| `ghcr.io/sissydou/chronicler-yantrikdb:latest` | YantrikDB MCP server + CPU-only torch | ~1.9 GB |
 
 Both are multi-platform (linux/amd64 + linux/arm64) and rebuilt on every push to `main` via [`.github/workflows/docker-images.yml`](.github/workflows/docker-images.yml). Semver tags (`v0.1.0`, etc.) publish stable versions as they're cut.
 

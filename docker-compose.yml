@@ -17,7 +17,7 @@ services:
     # Using the pre-built image from GHCR by default. Falls back to a local
     # build (yantrikdb.Dockerfile) when the image isn't available or when
     # `docker compose build` is run explicitly.
-    image: ghcr.io/yantrikos/chronicler-yantrikdb:latest
+    image: ghcr.io/sissydou/chronicler-yantrikdb:latest
     build:
       context: .
       dockerfile: yantrikdb.Dockerfile
@@ -46,7 +46,7 @@ services:
     # Web + API proxy. Same image+build fallback pattern as yantrikdb so
     # `docker compose up` pulls the published image first, rebuilds locally
     # only if you're developing.
-    image: ghcr.io/yantrikos/chronicler:latest
+    image: ghcr.io/sissydou/chronicler:latest
     build: .
     restart: unless-stopped
     depends_on:

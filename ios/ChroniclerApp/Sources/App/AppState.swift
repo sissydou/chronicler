@@ -18,6 +18,18 @@ final class AppState {
 
     var selectedTab: Int = 0
     var activeSessionToOpen: SessionMeta?
+    /// "system" | "dark" | "light"
+    var appearanceMode: String = UserDefaults.standard.string(forKey: "chronicler.appearance") ?? "system" {
+        didSet {
+            UserDefaults.standard.set(appearanceMode, forKey: "chronicler.appearance")
+        }
+    }
+    /// "scroll" | "novel" (mirrors Web's chat-view preference)
+    var chatViewMode: String = UserDefaults.standard.string(forKey: "chronicler.chatViewMode") ?? "scroll" {
+        didSet {
+            UserDefaults.standard.set(chatViewMode, forKey: "chronicler.chatViewMode")
+        }
+    }
 
     var isConnected: Bool {
         client != nil && health?.ok == true

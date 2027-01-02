@@ -21,6 +21,7 @@
 		B000000C0000000000000001 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000C0000000000000001 /* ChatView.swift */; };
 		B000000D0000000000000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000D0000000000000001 /* SettingsView.swift */; };
 		B000000E0000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F000000E0000000000000001 /* Assets.xcassets */; };
+		B000000F0000000000000001 /* ChroniclerTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000100000000000000001 /* ChroniclerTheme.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +41,7 @@
 		F000000D0000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		F000000E0000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F000000F0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F00000100000000000000001 /* ChroniclerTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChroniclerTheme.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -96,8 +98,17 @@
 			children = (
 				G00000060000000000000001 /* Storage */,
 				G00000070000000000000001 /* Networking */,
+				G00000100000000000000001 /* UI */,
 			);
 			path = Core;
+			sourceTree = "<group>";
+		};
+		G00000100000000000000001 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				F00000100000000000000001 /* ChroniclerTheme.swift */,
+			);
+			path = UI;
 			sourceTree = "<group>";
 		};
 		G00000060000000000000001 /* Storage */ = {
@@ -271,6 +282,7 @@
 				B000000B0000000000000001 /* ChatViewModel.swift in Sources */,
 				B000000C0000000000000001 /* ChatView.swift in Sources */,
 				B000000D0000000000000001 /* SettingsView.swift in Sources */,
+				B000000F0000000000000001 /* ChroniclerTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -381,15 +393,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5N68L2KU3K;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.chronicler.ios.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hannaheim.chronicler.ios.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -403,15 +416,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5N68L2KU3K;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.chronicler.ios.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hannaheim.chronicler.ios.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";

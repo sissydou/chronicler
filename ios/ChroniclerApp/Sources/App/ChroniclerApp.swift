@@ -4,11 +4,19 @@ import SwiftUI
 struct ChroniclerApp: App {
     @State private var appState = AppState()
 
+    private var preferredScheme: ColorScheme? {
+        switch appState.appearanceMode {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(appState)
-                .preferredColorScheme(nil)
+                .preferredColorScheme(preferredScheme)
         }
     }
 }

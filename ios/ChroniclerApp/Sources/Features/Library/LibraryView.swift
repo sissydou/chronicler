@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var searchText: String = ""
     @State private var selectedCharacter: Character?
@@ -11,6 +12,11 @@ struct LibraryView: View {
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var isImporting: Bool = false
     @State private var importError: String?
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 14),
+        GridItem(.flexible(), spacing: 14),
+    ]
 
     private var filteredCharacters: [Character] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -35,55 +41,25 @@ struct LibraryView: View {
                             showFileImporter = true
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(ChroniclerTheme.boxDark)
                     }
                 } else {
-                    List {
-                        ForEach(filteredCharacters) { character in
-                            Button {
-                                selectedCharacter = character
-                            } label: {
-                                HStack(spacing: 12) {
-                                    AuthenticatedImage(
-                                        urlString: character.avatarUrl,
-                                        client: appState.client,
-                                        fallbackLetter: character.name
-                                    )
-                                    .frame(width: 54, height: 54)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(character.name)
-                                            .font(.headline)
-                                            .foregroundStyle(.primary)
-                                        if let desc = character.description, !desc.isEmpty {
-                                            Text(desc)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(2)
-                                        }
-                                        if let tags = character.tags, !tags.isEmpty {
-                                            Text(tags.prefix(3).joined(separator: " · "))
-                                                .font(.caption2)
-                                                .foregroundStyle(Color.emeraldAccent)
-                                        }
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption)
-                                        .foregroundStyle(.tertiary)
-                                }
-                                .padding(.vertical, 2)
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) {
-                                    Task { await deleteCharacter(character) }
-                                } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            ForEach(filteredCharacters) { character in
+                                CharacterGridCard(
+                                    character: character,
+                                    client: appState.client,
+                                    onTap: { selectedCharacter = character },
+                                    onDelete: { Task { await deleteCharacter(character) } }
+                                )
                             }
                         }
+                        .padding(.horizontal, 14)
+                        .padding(.top, 10)
+                        .padding(.bottom, 28)
                     }
-                    .listStyle(.insetGrouped)
+                    .background(ChroniclerTheme.pageBackground(for: colorScheme))
                     .refreshable {
                         await appState.refreshAll()
                     }
@@ -107,6 +83,7 @@ struct LibraryView: View {
                             }
                         } label: {
                             Image(systemName: "plus")
+                                .fontWeight(.bold)
                         }
                     }
                 }
@@ -193,8 +170,84 @@ struct LibraryView: View {
     }
 }
 
+/// Web `.e-card`: coloured halftone portrait header + crisp panel info footer
+private struct CharacterGridCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let character: Character
+    let client: APIClient?
+    let onTap: () -> Void
+    let onDelete: () -> Void
+
+    private var accentColor: Color {
+        ChroniclerTheme.color(for: character)
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(alignment: .leading, spacing: 0) {
+                // Coloured halftone stage backdrop + portrait
+                ZStack {
+                    accentColor
+                    HalftoneDotOverlay(dotColor: .black.opacity(0.08), spacing: 14, dotRadius: 1.5)
+
+                    AuthenticatedImage(
+                        urlString: character.avatarUrl,
+                        client: client,
+                        fallbackLetter: character.name
+                    )
+                    .frame(width: 96, height: 126)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Color.white, lineWidth: 3.5)
+                    )
+                    .rotationEffect(.degrees(-2))
+                    .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+                }
+                .frame(height: 156)
+                .clipped()
+
+                // Crisp footer panel
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(character.name)
+                        .font(.system(size: 16, weight: .black))
+                        .foregroundStyle(ChroniclerTheme.primaryInk(for: colorScheme))
+                        .lineLimit(1)
+
+                    if let desc = character.description, !desc.isEmpty {
+                        Text(desc)
+                            .font(.caption)
+                            .foregroundStyle(ChroniclerTheme.mutedInk(for: colorScheme))
+                            .lineLimit(2)
+                            .frame(minHeight: 30, alignment: .topLeading)
+                    } else {
+                        Spacer(minLength: 30)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ChroniclerTheme.panelBackground(for: colorScheme))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.07), radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(action: onTap) {
+                Label("查看详情 / 开聊", systemImage: "bubble.left.fill")
+            }
+            Button(role: .destructive, action: onDelete) {
+                Label("删除角色", systemImage: "trash")
+            }
+        }
+    }
+}
+
 struct CharacterDetailSheet: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     let character: Character
@@ -202,100 +255,138 @@ struct CharacterDetailSheet: View {
     @State private var isStarting: Bool = false
     @State private var errorMessage: String?
 
+    private var accentColor: Color {
+        ChroniclerTheme.color(for: character)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 14) {
-                        AuthenticatedImage(
-                            urlString: character.avatarUrl,
-                            client: appState.client,
-                            fallbackLetter: character.name
-                        )
-                        .frame(width: 84, height: 84)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                VStack(alignment: .leading, spacing: 18) {
+                    // Coloured hero banner
+                    ZStack(alignment: .bottomLeading) {
+                        accentColor
+                            .overlay(HalftoneDotOverlay())
+                            .clipShape(SlantedBottomShape(drop: 20))
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(character.name)
-                                .font(.title2.bold())
-                            if let tags = character.tags, !tags.isEmpty {
-                                Text(tags.joined(separator: " · "))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                    }
+                        HStack(alignment: .bottom, spacing: 16) {
+                            AuthenticatedImage(
+                                urlString: character.avatarUrl,
+                                client: appState.client,
+                                fallbackLetter: character.name
+                            )
+                            .frame(width: 92, height: 124)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Color.white, lineWidth: 4)
+                            )
+                            .rotationEffect(.degrees(-2))
+                            .shadow(color: .black.opacity(0.24), radius: 10, y: 5)
 
-                    if let desc = character.description, !desc.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("简介")
-                                .font(.caption.bold())
-                                .foregroundStyle(.secondary)
-                            Text(desc)
-                                .font(.subheadline)
-                        }
-                    }
-
-                    if let scenario = character.scenario, !scenario.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("场景设定")
-                                .font(.caption.bold())
-                                .foregroundStyle(.secondary)
-                            Text(scenario)
-                                .font(.subheadline)
-                        }
-                    }
-
-                    if let greetings = character.greetings, !greetings.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("开场白选择")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                if greetings.count > 1 {
-                                    Stepper("第 \(greetingIndex + 1) / \(greetings.count) 条", value: $greetingIndex, in: 0...(greetings.count - 1))
-                                        .labelsHidden()
-                                    Text("\(greetingIndex + 1) / \(greetings.count)")
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(character.name)
+                                    .font(.title2.weight(.black))
+                                    .foregroundStyle(ChroniclerTheme.cardInk)
+                                if let tags = character.tags, !tags.isEmpty {
+                                    Text(tags.prefix(4).joined(separator: " · "))
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(ChroniclerTheme.cardInk.opacity(0.8))
                                 }
                             }
-                            Text(greetings[min(greetingIndex, greetings.count - 1)])
-                                .font(.footnote)
-                                .padding(12)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                            .padding(.bottom, 12)
+                            Spacer()
                         }
+                        .padding(.horizontal, 18)
+                        .padding(.top, 20)
+                        .padding(.bottom, 22)
                     }
 
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
+                    VStack(alignment: .leading, spacing: 16) {
+                        if let desc = character.description, !desc.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("简介")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(ChroniclerTheme.mutedInk(for: colorScheme))
+                                Text(desc)
+                                    .font(.subheadline)
+                                    .lineSpacing(4)
+                            }
+                        }
+
+                        if let scenario = character.scenario, !scenario.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("场景设定")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(ChroniclerTheme.mutedInk(for: colorScheme))
+                                Text(scenario)
+                                    .font(.subheadline)
+                                    .lineSpacing(4)
+                            }
+                        }
+
+                        if let greetings = character.greetings, !greetings.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text("开场白选择")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(ChroniclerTheme.mutedInk(for: colorScheme))
+                                    Spacer()
+                                    if greetings.count > 1 {
+                                        Stepper("第 \(greetingIndex + 1) 条", value: $greetingIndex, in: 0...(greetings.count - 1))
+                                            .labelsHidden()
+                                        Text("\(greetingIndex + 1) / \(greetings.count)")
+                                            .font(.caption.monospacedDigit().weight(.bold))
+                                            .foregroundStyle(ChroniclerTheme.mutedInk(for: colorScheme))
+                                    }
+                                }
+                                Text(greetings[min(greetingIndex, greetings.count - 1)])
+                                    .font(.footnote)
+                                    .lineSpacing(4.5)
+                                    .padding(14)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(
+                                        ChroniclerTheme.panelBackground(for: colorScheme),
+                                        in: RoundedRectangle(cornerRadius: 14)
+                                    )
+                            }
+                        }
+
+                        if let errorMessage {
+                            Text(errorMessage)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+
+                        Button {
+                            Task { await startChat() }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                if isStarting {
+                                    ProgressView().tint(ChroniclerTheme.cardInk)
+                                } else {
+                                    Label("开始对话", systemImage: "bubble.left.fill")
+                                        .font(.headline.weight(.black))
+                                        .foregroundStyle(ChroniclerTheme.cardInk)
+                                }
+                                Spacer()
+                            }
+                            .frame(height: 50)
+                            .background(ChroniclerTheme.mustardHot, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .disabled(isStarting)
+                        .padding(.top, 4)
                     }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 24)
                 }
-                .padding()
             }
-            .navigationTitle("角色详情")
+            .background(ChroniclerTheme.pageBackground(for: colorScheme))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await startChat() }
-                    } label: {
-                        if isStarting {
-                            ProgressView()
-                        } else {
-                            Text("开始对话")
-                                .fontWeight(.semibold)
-                        }
-                    }
-                    .disabled(isStarting)
                 }
             }
         }

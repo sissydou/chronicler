@@ -48,6 +48,19 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                // Appearance (local device preference)
+                Section("外观") {
+                    Picker("主题模式", selection: Binding(
+                        get: { appState.appearanceMode },
+                        set: { appState.appearanceMode = $0 }
+                    )) {
+                        Text("跟随系统").tag("system")
+                        Text("深色酒馆").tag("dark")
+                        Text("浅色").tag("light")
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 // Server Status
                 Section("服务器状态") {
                     LabeledContent("地址", value: appState.serverURL)

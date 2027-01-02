@@ -3,46 +3,26 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 77;
 	objects = {
-
-/* Begin PBXBuildFile section */
-		B00000010000000000000001 /* ChroniclerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000010000000000000001 /* ChroniclerApp.swift */; };
-		B00000020000000000000001 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000020000000000000001 /* AppState.swift */; };
-		B00000030000000000000001 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000030000000000000001 /* Models.swift */; };
-		B00000040000000000000001 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000040000000000000001 /* KeychainStore.swift */; };
-		B00000050000000000000001 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000050000000000000001 /* APIClient.swift */; };
-		B00000060000000000000001 /* SSEClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000060000000000000001 /* SSEClient.swift */; };
-		B00000070000000000000001 /* AuthenticatedImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000070000000000000001 /* AuthenticatedImage.swift */; };
-		B00000080000000000000001 /* ServerSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000080000000000000001 /* ServerSetupView.swift */; };
-		B00000090000000000000001 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000090000000000000001 /* LibraryView.swift */; };
-		B000000A0000000000000001 /* SessionListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000A0000000000000001 /* SessionListView.swift */; };
-		B000000B0000000000000001 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000B0000000000000001 /* ChatViewModel.swift */; };
-		B000000C0000000000000001 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000C0000000000000001 /* ChatView.swift */; };
-		B000000D0000000000000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000D0000000000000001 /* SettingsView.swift */; };
-		B000000E0000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F000000E0000000000000001 /* Assets.xcassets */; };
-		B000000F0000000000000001 /* ChroniclerTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000100000000000000001 /* ChroniclerTheme.swift */; };
-/* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A00000010000000000000001 /* ChroniclerApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChroniclerApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		F00000010000000000000001 /* ChroniclerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChroniclerApp.swift; sourceTree = "<group>"; };
-		F00000020000000000000001 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
-		F00000030000000000000001 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		F00000040000000000000001 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
-		F00000050000000000000001 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
-		F00000060000000000000001 /* SSEClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEClient.swift; sourceTree = "<group>"; };
-		F00000070000000000000001 /* AuthenticatedImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticatedImage.swift; sourceTree = "<group>"; };
-		F00000080000000000000001 /* ServerSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSetupView.swift; sourceTree = "<group>"; };
-		F00000090000000000000001 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
-		F000000A0000000000000001 /* SessionListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionListView.swift; sourceTree = "<group>"; };
-		F000000B0000000000000001 /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
-		F000000C0000000000000001 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
-		F000000D0000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
-		F000000E0000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		F000000F0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		F00000100000000000000001 /* ChroniclerTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChroniclerTheme.swift; sourceTree = "<group>"; };
+		F00000010000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		G00000020000000000000001 /* Sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		G00000030000000000000001 /* Resources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		D00000010000000000000001 /* Frameworks */ = {
@@ -59,110 +39,10 @@
 			isa = PBXGroup;
 			children = (
 				G00000020000000000000001 /* Sources */,
-				G000000B0000000000000001 /* Resources */,
-				F000000F0000000000000001 /* Info.plist */,
+				G00000030000000000000001 /* Resources */,
+				F00000010000000000000001 /* Info.plist */,
 				G000000C0000000000000001 /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		G00000020000000000000001 /* Sources */ = {
-			isa = PBXGroup;
-			children = (
-				G00000030000000000000001 /* App */,
-				G00000040000000000000001 /* Models */,
-				G00000050000000000000001 /* Core */,
-				G00000080000000000000001 /* Features */,
-			);
-			path = Sources;
-			sourceTree = "<group>";
-		};
-		G00000030000000000000001 /* App */ = {
-			isa = PBXGroup;
-			children = (
-				F00000010000000000000001 /* ChroniclerApp.swift */,
-				F00000020000000000000001 /* AppState.swift */,
-			);
-			path = App;
-			sourceTree = "<group>";
-		};
-		G00000040000000000000001 /* Models */ = {
-			isa = PBXGroup;
-			children = (
-				F00000030000000000000001 /* Models.swift */,
-			);
-			path = Models;
-			sourceTree = "<group>";
-		};
-		G00000050000000000000001 /* Core */ = {
-			isa = PBXGroup;
-			children = (
-				G00000060000000000000001 /* Storage */,
-				G00000070000000000000001 /* Networking */,
-				G00000100000000000000001 /* UI */,
-			);
-			path = Core;
-			sourceTree = "<group>";
-		};
-		G00000100000000000000001 /* UI */ = {
-			isa = PBXGroup;
-			children = (
-				F00000100000000000000001 /* ChroniclerTheme.swift */,
-			);
-			path = UI;
-			sourceTree = "<group>";
-		};
-		G00000060000000000000001 /* Storage */ = {
-			isa = PBXGroup;
-			children = (
-				F00000040000000000000001 /* KeychainStore.swift */,
-			);
-			path = Storage;
-			sourceTree = "<group>";
-		};
-		G00000070000000000000001 /* Networking */ = {
-			isa = PBXGroup;
-			children = (
-				F00000050000000000000001 /* APIClient.swift */,
-				F00000060000000000000001 /* SSEClient.swift */,
-				F00000070000000000000001 /* AuthenticatedImage.swift */,
-			);
-			path = Networking;
-			sourceTree = "<group>";
-		};
-		G00000080000000000000001 /* Features */ = {
-			isa = PBXGroup;
-			children = (
-				G00000090000000000000001 /* Setup */,
-				G000000A0000000000000001 /* Library */,
-				G000000D0000000000000001 /* Sessions */,
-				G000000E0000000000000001 /* Chat */,
-				G000000F0000000000000001 /* Settings */,
-			);
-			path = Features;
-			sourceTree = "<group>";
-		};
-		G00000090000000000000001 /* Setup */ = {
-			isa = PBXGroup;
-			children = (
-				F00000080000000000000001 /* ServerSetupView.swift */,
-			);
-			path = Setup;
-			sourceTree = "<group>";
-		};
-		G000000A0000000000000001 /* Library */ = {
-			isa = PBXGroup;
-			children = (
-				F00000090000000000000001 /* LibraryView.swift */,
-			);
-			path = Library;
-			sourceTree = "<group>";
-		};
-		G000000B0000000000000001 /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				F000000E0000000000000001 /* Assets.xcassets */,
-			);
-			path = Resources;
 			sourceTree = "<group>";
 		};
 		G000000C0000000000000001 /* Products */ = {
@@ -171,31 +51,6 @@
 				A00000010000000000000001 /* ChroniclerApp.app */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		G000000D0000000000000001 /* Sessions */ = {
-			isa = PBXGroup;
-			children = (
-				F000000A0000000000000001 /* SessionListView.swift */,
-			);
-			path = Sessions;
-			sourceTree = "<group>";
-		};
-		G000000E0000000000000001 /* Chat */ = {
-			isa = PBXGroup;
-			children = (
-				F000000B0000000000000001 /* ChatViewModel.swift */,
-				F000000C0000000000000001 /* ChatView.swift */,
-			);
-			path = Chat;
-			sourceTree = "<group>";
-		};
-		G000000F0000000000000001 /* Settings */ = {
-			isa = PBXGroup;
-			children = (
-				F000000D0000000000000001 /* SettingsView.swift */,
-			);
-			path = Settings;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -212,6 +67,10 @@
 			buildRules = (
 			);
 			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				G00000020000000000000001 /* Sources */,
+				G00000030000000000000001 /* Resources */,
 			);
 			name = ChroniclerApp;
 			productName = ChroniclerApp;
@@ -234,7 +93,6 @@
 				};
 			};
 			buildConfigurationList = C00000010000000000000001 /* Build configuration list for PBXProject "ChroniclerApp" */;
-			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = zh_CN;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -244,6 +102,8 @@
 				"zh-Hans",
 			);
 			mainGroup = G00000010000000000000001;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
 			productRefGroup = G000000C0000000000000001 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -258,7 +118,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B000000E0000000000000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -269,20 +128,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B00000010000000000000001 /* ChroniclerApp.swift in Sources */,
-				B00000020000000000000001 /* AppState.swift in Sources */,
-				B00000030000000000000001 /* Models.swift in Sources */,
-				B00000040000000000000001 /* KeychainStore.swift in Sources */,
-				B00000050000000000000001 /* APIClient.swift in Sources */,
-				B00000060000000000000001 /* SSEClient.swift in Sources */,
-				B00000070000000000000001 /* AuthenticatedImage.swift in Sources */,
-				B00000080000000000000001 /* ServerSetupView.swift in Sources */,
-				B00000090000000000000001 /* LibraryView.swift in Sources */,
-				B000000A0000000000000001 /* SessionListView.swift in Sources */,
-				B000000B0000000000000001 /* ChatViewModel.swift in Sources */,
-				B000000C0000000000000001 /* ChatView.swift in Sources */,
-				B000000D0000000000000001 /* SettingsView.swift in Sources */,
-				B000000F0000000000000001 /* ChroniclerTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -328,7 +173,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -377,7 +222,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -396,7 +241,7 @@
 				DEVELOPMENT_TEAM = 5N68L2KU3K;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -419,7 +264,7 @@
 				DEVELOPMENT_TEAM = 5N68L2KU3K;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

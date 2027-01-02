@@ -1,0 +1,564 @@
+{
+ "texts": [
+  {
+   "text": "*她抬起头，把书签夹好。* 今天来得真早。外面还在下雨吗？",
+   "mood": "calm",
+   "beats": [
+    [
+     [
+      "act",
+      "她抬起头，把书签夹好。"
+     ],
+     [
+      "say",
+      "今天来得真早。外面还在下雨吗？"
+     ]
+    ]
+   ],
+   "delay": 4845,
+   "spoken": "*她抬起头，把书签夹好。* 今天来得真早。外面还在下雨吗？",
+   "asides": [],
+   "named": "*她抬起头，把书签夹好。* 今天来得真早。外面还在下雨吗？"
+  },
+  {
+   "text": "*Ren 笑了笑，把马灯往你这边推。*\n\n“坐吧。”他说，“茶还热着。”",
+   "mood": "smile",
+   "beats": [
+    [
+     [
+      "act",
+      "Ren 笑了笑，把马灯往你这边推。"
+     ]
+    ],
+    [
+     [
+      "say",
+      "“坐吧。”"
+     ],
+     [
+      "act",
+      "他说，"
+     ],
+     [
+      "say",
+      "“茶还热着。”"
+     ]
+    ]
+   ],
+   "delay": 4990,
+   "spoken": "*Ren 笑了笑，把马灯往你这边推。*\n\n“坐吧。”他说，“茶还热着。”",
+   "asides": [],
+   "named": "*Ren 笑了笑，把马灯往你这边推。*\n\n“坐吧。”他说，“茶还热着。”"
+  },
+  {
+   "text": "她没有笑。只是低下头，小声说：「对不起。」",
+   "mood": "sad",
+   "beats": [
+    [
+     [
+      "act",
+      "她没有笑。只是低下头，小声说："
+     ],
+     [
+      "say",
+      "「对不起。」"
+     ]
+    ]
+   ],
+   "delay": 4060,
+   "spoken": "她没有笑。只是低下头，小声说：「对不起。」",
+   "asides": [],
+   "named": "她没有笑。只是低下头，小声说：「对不起。」"
+  },
+  {
+   "text": "He doesn't smile. \"Wait, what?!\" His eyes widen, and he gasps. \"You can't be serious.\"",
+   "mood": "wow",
+   "beats": [
+    [
+     [
+      "act",
+      "He doesn't smile."
+     ],
+     [
+      "say",
+      "\"Wait, what?!\""
+     ],
+     [
+      "act",
+      "His eyes widen, and he gasps."
+     ],
+     [
+      "say",
+      "\"You can't be serious.\""
+     ]
+    ]
+   ],
+   "delay": 5370,
+   "spoken": "He doesn't smile. \"Wait, what?!\" His eyes widen, and he gasps. \"You can't be serious.\"",
+   "asides": [],
+   "named": "He doesn't smile. \"Wait, what?!\" His eyes widen, and he gasps. \"You can't be serious.\""
+  },
+  {
+   "text": "“等等！”她猛地站起来，椅子倒在地上。“你说什么？！”",
+   "mood": "wow",
+   "beats": [
+    [
+     [
+      "say",
+      "“等等！”"
+     ],
+     [
+      "act",
+      "她猛地站起来，椅子倒在地上。"
+     ],
+     [
+      "say",
+      "“你说什么？！”"
+     ]
+    ]
+   ],
+   "delay": 4330,
+   "spoken": "“等等！”她猛地站起来，椅子倒在地上。“你说什么？！”",
+   "asides": [],
+   "named": "“等等！”她猛地站起来，椅子倒在地上。“你说什么？！”"
+  },
+  {
+   "text": "他皱起眉，冷冷地看着你。“出去。”",
+   "mood": "angry",
+   "beats": [
+    [
+     [
+      "act",
+      "他皱起眉，冷冷地看着你。"
+     ],
+     [
+      "say",
+      "“出去。”"
+     ]
+    ]
+   ],
+   "delay": 3455,
+   "spoken": "他皱起眉，冷冷地看着你。“出去。”",
+   "asides": [],
+   "named": "他皱起眉，冷冷地看着你。“出去。”"
+  },
+  {
+   "text": "苦笑。",
+   "mood": "sad",
+   "beats": [
+    [
+     [
+      "say",
+      "苦笑。"
+     ]
+    ]
+   ],
+   "delay": 1890,
+   "spoken": "苦笑。",
+   "asides": [],
+   "named": "苦笑。"
+  },
+  {
+   "text": "**重要：** 别碰那本书。__真的__。",
+   "mood": "calm",
+   "beats": [
+    [
+     [
+      "say",
+      "重要： 别碰那本书。真的。"
+     ]
+    ]
+   ],
+   "delay": 3380,
+   "spoken": "**重要：** 别碰那本书。__真的__。",
+   "asides": [],
+   "named": "**重要：** 别碰那本书。__真的__。"
+  },
+  {
+   "text": "这是一段很长的旁白，用来看看一句话太长的时候会从哪里断开。雨从昨天傍晚就开始下，一直没有停过，屋檐下的水滴连成了一条线。街上没有人，只有路灯一盏一盏地亮起来，又一盏一盏地暗下去。她把手里的信翻过来，又翻过去，始终没有拆开。最后她叹了口气，把信放回了抽屉里。",
+   "mood": "sad",
+   "beats": [
+    [
+     [
+      "say",
+      "这是一段很长的旁白，用来看看一句话太长的时候会从哪里断开。雨从昨天傍晚就开始下，一直没有停过，屋檐下的水滴连成了一条线。"
+     ]
+    ],
+    [
+     [
+      "say",
+      "街上没有人，只有路灯一盏一盏地亮起来，又一盏一盏地暗下去。她把手里的信翻过来，又翻过去，始终没有拆开。最后她叹了口气，把信放回了抽屉里。"
+     ]
+    ]
+   ],
+   "delay": 12000,
+   "spoken": "这是一段很长的旁白，用来看看一句话太长的时候会从哪里断开。雨从昨天傍晚就开始下，一直没有停过，屋檐下的水滴连成了一条线。街上没有人，只有路灯一盏一盏地亮起来，又一盏一盏地暗下去。她把手里的信翻过来，又翻过去，始终没有拆开。最后她叹了口气，把信放回了抽屉里。",
+   "asides": [],
+   "named": "这是一段很长的旁白，用来看看一句话太长的时候会从哪里断开。雨从昨天傍晚就开始下，一直没有停过，屋檐下的水滴连成了一条线。街上没有人，只有路灯一盏一盏地亮起来，又一盏一盏地暗下去。她把手里的信翻过来，又翻过去，始终没有拆开。最后她叹了口气，把信放回了抽屉里。"
+  },
+  {
+   "text": "First sentence here. Second one, a bit longer than the first! Third? *She leans against the counter, tapping a rhythm only she can hear, and waits for an answer that does not come.* Fine. Keep your secrets then, but don't come back asking me for help when the tide turns.",
+   "mood": "calm",
+   "beats": [
+    [
+     [
+      "say",
+      "First sentence here. Second one, a bit longer than the first! Third?"
+     ]
+    ],
+    [
+     [
+      "act",
+      "She leans against the counter, tapping a rhythm only she can hear, and waits for an answer that does not come."
+     ],
+     [
+      "say",
+      "Fine."
+     ]
+    ],
+    [
+     [
+      "say",
+      "Keep your secrets then, but don't come back asking me for help when the tide turns."
+     ]
+    ]
+   ],
+   "delay": 12000,
+   "spoken": "First sentence here. Second one, a bit longer than the first! Third? *She leans against the counter, tapping a rhythm only she can hear, and waits for an answer that does not come.* Fine. Keep your secrets then, but don't come back asking me for help when the tide turns.",
+   "asides": [],
+   "named": "First sentence here. Second one, a bit longer than the first! Third? *She leans against the counter, tapping a rhythm only she can hear, and waits for an answer that does not come.* Fine. Keep your secrets then, but don't come back asking me for help when the tide turns."
+  },
+  {
+   "text": "*还没写完的动作",
+   "mood": "calm",
+   "beats": [
+    [
+     [
+      "act",
+      "还没写完的动作"
+     ]
+    ]
+   ],
+   "delay": 2455,
+   "spoken": "*还没写完的动作",
+   "asides": [],
+   "named": "*还没写完的动作"
+  },
+  {
+   "text": "",
+   "mood": "calm",
+   "beats": [],
+   "delay": 1500,
+   "spoken": "",
+   "asides": [],
+   "named": ""
+  },
+  {
+   "text": "第一行\r\n第二行\n\n\n第三行……好。",
+   "mood": "calm",
+   "beats": [
+    [
+     [
+      "say",
+      "第一行"
+     ]
+    ],
+    [
+     [
+      "say",
+      "第二行"
+     ]
+    ],
+    [
+     [
+      "say",
+      "第三行……好。"
+     ]
+    ]
+   ],
+   "delay": 3245,
+   "spoken": "第一行\r\n第二行\n\n第三行……好。",
+   "asides": [],
+   "named": "第一行\r\n第二行\n\n\n第三行……好。"
+  },
+  {
+   "text": "你好 ((慢一点)) 在吗 [OOC: 别剧透] (ooc: skip)",
+   "mood": "calm",
+   "beats": [
+    [
+     [
+      "say",
+      "你好 ((慢一点)) 在吗 [OOC: 别剧透] (ooc: skip)"
+     ]
+    ]
+   ],
+   "delay": 3970,
+   "spoken": "你好 在吗",
+   "asides": [
+    "慢一点",
+    "别剧透",
+    "skip"
+   ],
+   "named": "你好 ((慢一点)) 在吗 [OOC: 别剧透] (ooc: skip)"
+  },
+  {
+   "text": "{{char}}看着{{user}}，<BOT>点了点头，<USER>没动。",
+   "mood": "calm",
+   "beats": [
+    [
+     [
+      "say",
+      "{{char}}看着{{user}}，<BOT>点了点头，<USER>没动。"
+     ]
+    ]
+   ],
+   "delay": 3975,
+   "spoken": "{{char}}看着{{user}}，<BOT>点了点头，<USER>没动。",
+   "asides": [],
+   "named": "Ren$1看着林\\远，Ren$1点了点头，林\\远没动。"
+  },
+  {
+   "text": "blinks. Wait— what? She laughed, then laughed again.",
+   "mood": "smile",
+   "beats": [
+    [
+     [
+      "say",
+      "blinks. Wait— what? She laughed, then laughed again."
+     ]
+    ]
+   ],
+   "delay": 3840,
+   "spoken": "blinks. Wait— what? She laughed, then laughed again.",
+   "asides": [],
+   "named": "blinks. Wait— what? She laughed, then laughed again."
+  }
+ ],
+ "colors": [
+  {
+   "id": "ab12",
+   "name": "阿岚",
+   "color": "#45CDB4"
+  },
+  {
+   "id": "x",
+   "name": "Nora",
+   "color": "#FF9E62"
+  },
+  {
+   "id": "char-9f",
+   "name": "𠮷野",
+   "color": "#5DB9FF"
+  }
+ ],
+ "scenes": [
+  {
+   "turns": [
+    {
+     "id": "1",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "*抬头。* 你来了。",
+     "session_id": "s"
+    },
+    {
+     "id": "2",
+     "role": "user",
+     "speaker": "user",
+     "content": "嗯。",
+     "session_id": "s"
+    },
+    {
+     "id": "3",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "坐。*指了指椅子。* 喝茶吗？",
+     "session_id": "s"
+    },
+    {
+     "id": "4",
+     "role": "assistant",
+     "speaker": "mei",
+     "content": "“我也要。”她说。",
+     "session_id": "s"
+    }
+   ],
+   "id": "2",
+   "lines": [
+    [
+     "3",
+     "ren",
+     "ren",
+     "坐。指了指椅子。喝茶吗？"
+    ],
+    [
+     "4",
+     "mei",
+     "mei",
+     "“我也要。”她说。"
+    ]
+   ]
+  },
+  {
+   "turns": [
+    {
+     "id": "1",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "*抬头。* 你来了。",
+     "session_id": "s"
+    }
+   ],
+   "id": "s",
+   "lines": [
+    [
+     "1",
+     "ren",
+     "ren",
+     "抬头。你来了。"
+    ]
+   ]
+  },
+  {
+   "turns": [
+    {
+     "id": "1",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "*抬头。* 你来了。",
+     "session_id": "s"
+    },
+    {
+     "id": "2",
+     "role": "user",
+     "speaker": "user",
+     "content": "嗯。",
+     "session_id": "s"
+    }
+   ],
+   "streaming": {
+    "text": "坐。*指了",
+    "speaker": "ren"
+   },
+   "id": "2",
+   "lines": [
+    [
+     "streaming",
+     "ren",
+     "ren",
+     "坐。指了"
+    ]
+   ]
+  },
+  {
+   "turns": [
+    {
+     "id": "1",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "*抬头。* 你来了。",
+     "session_id": "s"
+    },
+    {
+     "id": "2",
+     "role": "user",
+     "speaker": "user",
+     "content": "嗯。",
+     "session_id": "s"
+    },
+    {
+     "id": "3",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "坐。*指了指椅子。* 喝茶吗？",
+     "session_id": "s"
+    },
+    {
+     "id": "4",
+     "role": "assistant",
+     "speaker": "mei",
+     "content": "“我也要。”她说。",
+     "session_id": "s"
+    }
+   ],
+   "streaming": {
+    "text": "站着吧。",
+    "speaker": "ren",
+    "replaces": "3"
+   },
+   "id": "2",
+   "lines": [
+    [
+     "streaming",
+     "ren",
+     "ren",
+     "站着吧。"
+    ],
+    [
+     "4",
+     "mei",
+     "mei",
+     "“我也要。”她说。"
+    ]
+   ]
+  },
+  {
+   "turns": [
+    {
+     "id": "1",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "*抬头。* 你来了。",
+     "session_id": "s"
+    },
+    {
+     "id": "2",
+     "role": "user",
+     "speaker": "user",
+     "content": "嗯。",
+     "session_id": "s"
+    },
+    {
+     "id": "3",
+     "role": "assistant",
+     "speaker": "ren",
+     "content": "坐。*指了指椅子。* 喝茶吗？",
+     "session_id": "s"
+    },
+    {
+     "id": "4",
+     "role": "assistant",
+     "speaker": "mei",
+     "content": "“我也要。”她说。",
+     "session_id": "s"
+    }
+   ],
+   "streaming": {
+    "text": "还有点心。",
+    "speaker": "mei",
+    "extends": "4"
+   },
+   "id": "2",
+   "lines": [
+    [
+     "3",
+     "ren",
+     "ren",
+     "坐。指了指椅子。喝茶吗？"
+    ],
+    [
+     "4",
+     "mei",
+     "mei",
+     "“我也要。”她说。"
+    ],
+    [
+     "streaming",
+     "mei",
+     "mei",
+     "还有点心。"
+    ]
+   ]
+  }
+ ]
+}

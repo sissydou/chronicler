@@ -66,6 +66,8 @@ server/
     ├── router.ts          # /api/v1/* 路由分发与 Bearer Token 鉴权
     ├── config-store.ts    # 服务端独立配置（API Keys / Providers / Personas）
     ├── kv-adapter.ts      # 将 Storage 类包装为与 src/lib/session/store.ts 兼容的读写层
+    ├── pages.ts           # 聊天以外各页要用的接口：内置角色、改卡、世界、搜索、分支、建议、场景、看图
+    ├── http.ts            # 读请求、写回答、统一错误格式
     ├── chat-runner.ts     # 封装 Orchestrator + ActiveTurn 任务表（支持流式推送与中止）
     └── sse.ts             # SSE 帧格式化与心跳保活
 ```
@@ -152,6 +154,11 @@ Mobile API 直接通过 [`server/storage.mjs`](../server/storage.mjs) 的 `Stora
   - 后端调用 `src/lib/cards/` 解析 PNG v2/v3 角色卡，将立绘/头像存入 `attachments`，角色写入 `chronicler.characters.v1`，返回新创建的 `Character`。
 - **`DELETE /api/v1/characters/:id`**
   - 从 `chronicler.characters.v1` 移除指定角色。
+- **`PATCH /api/v1/characters/:id`**
+  - 改角色卡：`name`、`description`、`personality`、`scenario`、`mes_example`、`tags`、`world_ids`、`greetings`、`greeting_moods`、`color`（`#rrggbb`）。只发改过的字段。
+- **`POST /api/v1/characters/builtin`** `{ "key": "ren", "locale": "zh-CN" }`
+  - 把一个内置角色放进角色库，已经在的直接返回。
+- **`GET /api/v1/worlds`** — 世界的名字和介绍（新建世界、写世界书仍在网页上做）。
 
 ### 3.4 会话管理
 
@@ -164,14 +171,24 @@ Mobile API 直接通过 [`server/storage.mjs`](../server/storage.mjs) 的 `Stora
       "character_ids": ["char_ren"],
       "greeting_index": 0,
       "persona_id": "default",
-      "title": "可选自定义标题"
+      "title": "可选自定义标题",
+      "preset_id": "slow_burn",
+      "intensity_id": "neutral",
+      "author_note": "悄悄告诉模型的话",
+      "world_ids": ["..."],
+      "story": { "title": "自由故事", "description": "...", "scenario": "...", "greeting": "..." }
     }
     ```
+  - `greeting_index` 为 `-1` 时由玩家先开口。`world_ids` 省略就用角色自己的世界，`[]` 表示不放进世界。给了 `story` 就不需要 `character_ids`，由旁白来讲。
   - **行为**：创建新会话，自动写入对应 `greeting_index` 的开场白 turn，返回 `{ "session": SessionMeta, "turns": ChatTurn[] }`。
 - **`PATCH /api/v1/sessions/:id`**
   - 更新会话元数据：`title`、`author_note`、`author_note_depth`、`persona_id`、`preset_id`、`intensity_id`。
 - **`DELETE /api/v1/sessions/:id`**
   - 删除会话索引及对应 turns。
+- **`POST /api/v1/sessions/:id/fork`** `{ "turn_id", "title" }` — 从某一句分出一份新存档，返回 `{ session, turns }`。
+- **`POST /api/v1/sessions/:id/suggestions`** `{ "draft" }` — 替玩家想三句话，返回 `{ lines }`。
+- **`GET /api/v1/sessions/:id/scene`** — 场景状态板和前情提要，返回 `{ scene, chapters }`。
+- **`GET /api/v1/search?q=`** — 在所有存档里找一句话，返回 `{ hits, more }`。
 
 ### 3.5 消息记录管理
 
@@ -211,6 +228,7 @@ Mobile API 直接通过 [`server/storage.mjs`](../server/storage.mjs) 的 `Stora
     - `"send"`：发送新用户消息并生成角色回复（默认）。
     - `"regenerate"`：对 `target_turn_id`（最后一条 assistant 消息）重新生成，追加到该条的 `swipes[]` 并递增 `swipe_index`。
     - `"continue"`：接着上一条 assistant 消息继续续写。
+    - `"speak"`：不发消息，让 `speaker_id` 先开口。
   - `speaker_id`：群聊时指定由哪个角色回复，单聊可省略。
 
 - **响应头**：
@@ -250,10 +268,13 @@ Mobile API 直接通过 [`server/storage.mjs`](../server/storage.mjs) 的 `Stora
 - **`GET /api/attachments/:id`**
   - 复用现有附件下载路由，携带 `Authorization: Bearer <TOKEN>` 即可在 SwiftUI 中通过自定义 `AsyncImage` / 缓存加载器显示。
 
+- **`POST /api/v1/sessions/:id/describe`** `{ "attachment_id" }`
+  - 让看图的模型把图片写成一句描述，返回 `{ description }`；写不出来时带 `problem`（`refused` / `empty` / `error`）。没有能看图的模型回 409 `NO_VISION_MODEL`。
+  - 发消息时用 `attachments: [{ "id", "description" }]` 把描述一起交回来，进故事的只有这句描述。
+
 ### 3.8 二期扩展接口（MVP 跑通后再加）
 
 - `GET /api/v1/sessions/:id/memory` — 查看本角色/会话在 YantrikDB 中的 Canon / Heuristic 记忆并支持删除或纠错
-- `GET /api/v1/sessions/:id/scene` — 查看场景状态板、后果账本（Ledger）、故事编年史（Chronicle）
 - `GET /api/v1/sessions/:id/prompt-capture` — 查看上一轮实际发给模型的 Prompt 与 Token 预算分布
 
 ---
@@ -265,147 +286,47 @@ Mobile API 直接通过 [`server/storage.mjs`](../server/storage.mjs) 的 `Stora
 - **最低部署目标（Deployment Target）**：`iOS 18.0`（在当前 Mac 的 Xcode 26.3 / iOS 26.2 模拟器和你的 iOS 27.0 真机上均可无缝运行）
 - **语言与并发**：Swift 6 + `async/await` + `AsyncThrowingStream`
 - **状态管理**：原生 Observation 框架（`@Observable` + `@MainActor`）
-- **网络与 SSE**：原生 `URLSession.shared.bytes(for:)` 逐行解析 SSE（不引入 Alamofire）
+- **网络与 SSE**：原生 `URLSession.bytes(for:)` **逐字节**解析 SSE。不能用 `bytes.lines`：它会丢掉空行，而 SSE 正是靠空行分隔事件
 - **安全存储**：iOS Keychain 封装（存 `serverURL` 和 `apiToken`）
-- **本地离线缓存（轻量）**：仅缓存最近打开的会话 JSON 与图片磁盘缓存（`Caches/` 目录），服务端始终为单一事实来源（Single Source of Truth）
-- **Markdown 渲染**：
-  - MVP 阶段：原生 `AttributedString(markdown:options:)` 处理斜体动作（`*...*`）、加粗、行内代码
-  - 进阶排版：SPM 引入 `swift-markdown-ui` 支持多段落、引用块、代码块高亮
+- **第三方依赖**：没有
+- **字体**：站酷庆科黄油体，和网页同一款，启动时由 App 自己注册（`Lettering.load()`）；许可证和字体放在一起
 
 ### 4.2 工程目录结构
 
-建议放在本仓库的 `ios/` 目录（与前端/后端同仓管理，便于接口类型同步演进）：
+工程文件用 Xcode 16 起的**同步文件夹**：`Sources` 和 `Resources` 里加减文件，不用再改 `project.pbxproj`。
 
 ```text
 ios/
+├── Checks/                     # 在 Mac 上核对规则和字段，见 main.swift 开头
+├── Design/                     # App 图标的矢量原稿
 └── ChroniclerApp/
     ├── ChroniclerApp.xcodeproj
+    ├── Resources/              # 立绘、场景、图标、字体
     └── Sources/
-        ├── App/
-        │   ├── ChroniclerApp.swift          # App 入口、根导航与环境注入
-        │   └── AppState.swift               # 全局连接状态、当前配置、错误提示
+        ├── App/                # 入口、共享状态 AppState、翻页 Router
         ├── Core/
-        │   ├── Networking/
-        │   │   ├── APIClient.swift          # 统一 REST 请求、Bearer Token、错误解码
-        │   │   ├── SSEClient.swift          # URLSession.bytes SSE 解析器 -> AsyncThrowingStream
-        │   │   └── AuthenticatedImage.swift # 带 Token 的图片异步加载与内存/磁盘缓存
-        │   ├── Storage/
-        │   │   └── KeychainStore.swift      # 读写 serverURL 与 apiToken
-        │   └── Utilities/
-        │       ├── Haptics.swift            # 触觉反馈封装（发送/收到首字/报错）
-        │       └── ImageCompressor.swift    # 发图前压缩至 1024px JPEG
-        ├── Models/
-        │   ├── Character.swift              # 对应 src/lib/orchestrator/types.ts Character
-        │   ├── SessionMeta.swift            # 对应 src/lib/session/store.ts SessionMeta
-        │   ├── ChatTurn.swift               # 对应 ChatTurn & TurnAttachment
-        │   ├── StreamEvent.swift            # SSE 事件枚举
-        │   └── ServerConfig.swift           # Provider / Persona 配置模型
-        └── Features/
-            ├── Setup/
-            │   └── ServerSetupView.swift    # 首次连接：填 URL + Token + 测试连接
-            ├── Library/
-            │   ├── LibraryView.swift        # 角色卡片网格/列表
-            │   ├── CharacterDetailView.swift# 角色简介、开场白选择、发起新对话
-            │   └── CardImporter.swift       # PhotosPicker + fileImporter 导入 PNG/JSON 卡
-            ├── Sessions/
-            │   └── SessionListView.swift    # 历史会话列表（按角色/时间分组、左滑删除）
-            ├── Chat/
-            │   ├── ChatView.swift           # 核心对话页（列表、贴底滚动、输入框、键盘交互）
-            │   ├── ChatViewModel.swift      # 流式状态机、节流刷新、重说/编辑/中止/前台恢复
-            │   ├── MessageBubbleView.swift  # 角色气泡、思考块折叠、Swipe 切换 (< 2/3 >)
-            │   └── ComposerBarView.swift    # 多行自增长输入栏、选图预览、发送/停止按钮
-            └── Settings/
-                └── SettingsView.swift       # 切换模型、采样参数、Persona、作者注、切换服务器
+        │   ├── Networking/     # Server（全部接口）、EventReader（SSE）
+        │   ├── Storage/        # 钥匙串、这台手机上的显示设置
+        │   ├── Story/          # 从网页移植的规则：切句、表情、旁白、配色
+        │   └── UI/             # 颜色、字体、按钮、面板、弹层、翻页动画、立绘
+        ├── Models/             # 服务器的回答，以及原样保留未知字段的 Settings
+        └── Features/           # Connect Home Start Chat Saves Character Worlds Import Settings
 ```
 
-### 4.3 核心 Swift 模型定义（与后端字段精确对齐）
+### 4.3 和网页保持一致的规则
 
-```swift
-struct SessionMeta: Codable, Identifiable, Hashable {
-    let id: String
-    var title: String
-    var characterIds: [String]
-    var createdAt: String
-    var lastAt: String
-    var preview: String
-    var turnCount: Int
-    var greetingIndex: Int?
-    var authorNote: String?
-    var authorNoteDepth: Int?
-    var sceneKind: String        // "solo" | "group"
-    var personaId: String?
-    var presetId: String?
-    var intensityId: String?
+`Core/Story/` 是 `src/lib/art/`、`src/lib/chat/lines.ts` 等文件的 Swift 版本。改了网页那边的规则，先跑 `npx tsx scripts/ios-fixtures.ts` 更新 `ios/Checks/*.json`，再在 Mac 上跑 `ios/Checks/main.swift`，不一致的地方会逐条列出来。同一份脚本还会启动真的服务器，记下每个接口的回答，用来核对 Swift 模型的字段。
 
-    enum CodingKeys: String, CodingKey {
-        case id, title, preview
-        case characterIds = "character_ids"
-        case createdAt = "created_at"
-        case lastAt = "last_at"
-        case turnCount = "turn_count"
-        case greetingIndex = "greeting_index"
-        case authorNote = "author_note"
-        case authorNoteDepth = "author_note_depth"
-        case sceneKind = "scene_kind"
-        case personaId = "persona_id"
-        case presetId = "preset_id"
-        case intensityId = "intensity_id"
-    }
-}
+### 4.4 界面
 
-struct ChatTurn: Codable, Identifiable, Hashable {
-    let id: String
-    var role: String             // "user" | "assistant" | "system"
-    var speaker: String
-    var content: String
-    var createdAt: String
-    var sessionId: String
-    var swipes: [String]?
-    var swipeIndex: Int?
-    var attachments: [TurnAttachment]?
+和网页同一套「卡牌 + 视觉小说」的样子：粗墨线、斜切的色块、网点、整屏立绘。
 
-    enum CodingKeys: String, CodingKey {
-        case id, role, speaker, content, swipes, attachments
-        case createdAt = "created_at"
-        case sessionId = "session_id"
-        case swipeIndex = "swipe_index"
-    }
-}
+- **聊天**：默认一句一句翻，角色站在场景里，按台词换表情；也能切成整段滚动。长按一条可以改、重说、从这里分支、删掉。
+- **翻页**：换页是斜着扫过的色带，进入故事时拉幕布。打开了「减弱动态效果」就直接切换。
+- **切后台**：服务器会把回复写完；回到前台时重新取一遍，还在写就接着等。
+- **令牌**：只发给玩家自己的服务器，角色卡里写的外部图片地址拿不到它。
 
-struct TurnAttachment: Codable, Identifiable, Hashable {
-    let id: String               // SHA-256
-    let kind: String             // "image"
-    let mime: String
-    let width: Int
-    let height: Int
-    var description: String
-}
-
-enum StreamEvent {
-    case turnCreated(userTurn: ChatTurn, assistantTurnId: String)
-    case status(phase: String)
-    case thinking(String)
-    case delta(String)
-    case tool(name: String, state: String, summary: String?)
-    case done(assistantTurn: ChatTurn, session: SessionMeta)
-    case error(code: String, message: String)
-}
-```
-
-### 4.4 ChatView 关键体验设计（iOS 原生打磨点）
-
-1. **流式渲染防掉帧（Throttling）**：
-   - 不要每收到 1 个 token 就触发整张 `LazyVStack` 重绘。
-   - 在 `ChatViewModel` 中把 `delta` 先 append 到缓冲区，每 `30~50ms` 合并刷新一次正在生成的单条草稿气泡（独立子 View 观察 `streamingText`），保证 120Hz 丝滑滚动。
-2. **智能滚动贴底**：
-   - 仅当用户本来就在底部附近时自动跟随新文字滚动；用户向上翻看历史记录时立刻停止自动拉回底部，并浮现一个「回到底部」小按钮。
-3. **思考过程（Thinking）折叠**：
-   - 推理模型输出 `thinking` 事件时，默认展示可点击展开的「思考过程」胶囊卡片，避免长推理淹没正文。
-4. **酒馆高频手势**：
-   - 长按任意气泡：复制 / 编辑 / 重新生成 / 删除（及从此回溯）
-   - Assistant 气泡底部（当 `swipes.count > 1`）：原生左右箭头 `< 2 / 3 >` 快速切换不同版本回复，并同步 `PATCH /api/v1/sessions/:id/turns/:turnId`。
-5. **前后台切换自愈**：
-   - 监听 `scenePhase == .active`：若离开前有正在生成的会话，回到前台自动调用 `GET /api/v1/sessions/:id/turns` 拉取最新完整回复。
+**只能在网页上做的事**：世界书、立绘上传、新建世界、记忆的翻看和修改、导出、测试模型连接、备份和清空。网页里上传的立绘存在浏览器里，手机上看不到。
 
 ---
 
@@ -440,11 +361,9 @@ enum StreamEvent {
 
 ## 6. 分阶段实施路线图与当前进度
 
-> **当前进度（2027-01-01）**：
-> - ✅ **Phase 1（后端 `/api/v1/*` Headless API）已完成并验证通过**（`npm run build`、`tests/mobile-api.test.ts` 26 项断言、`tests/server-store.test.ts` 全部通过）。
-> - ✅ **环境升级已完成**：已原地升级至 **macOS Tahoe 26.7.5 (`25G450`)**，正在安装 **Xcode 27.3**。
-> - ✅ **Phase 2（SwiftUI 原生客户端 MVP）已完成编码并通过 Swift 6 严格类型检查（0 error / 0 warning）**，位于 `ios/ChroniclerApp/ChroniclerApp.xcodeproj`。
-> - ⏭️ **下一步**：装完 Xcode 27.3 后直接双击打开 `ios/ChroniclerApp/ChroniclerApp.xcodeproj`，选签名团队并点 Run 装到 **iOS 27.0 真机**完成端到端联调！
+> **当前进度（2027-01-02）**：
+> - ✅ **Phase 1（后端 `/api/v1/*`）** 完成，并补上了手机各页面要用的接口（`tests/mobile-api.test.ts`、`tests/mobile-pages.test.ts`）。
+> - 🟡 **Phase 2（SwiftUI 客户端）** 已按网页的新界面重写。这一版在 Windows 上编写，**还没有编译过**，要在 Mac 上用 Xcode 打开 `ios/ChroniclerApp/ChroniclerApp.xcodeproj` 验证。
 
 ### Phase 1：后端 Headless API MVP（✅ 已完成）
 - [x] `src/lib/providers/index.ts` 新增 `setDirectProxyFetch`，支持 Node 后端直连上游 LLM
@@ -454,17 +373,15 @@ enum StreamEvent {
 - [x] 新增 `scripts/build-server.mjs` 并接入 `server/index.mjs`、`package.json`、`Dockerfile`
 - [x] 新增端到端集成测试 `tests/mobile-api.test.ts`（26 项断言全绿）
 
-### Phase 2：SwiftUI 客户端 MVP（✅ 编码与 Swift 6 编译校验已完成，待 Xcode 27.3 真机联调）
-- [x] 创建 `ios/ChroniclerApp/ChroniclerApp.xcodeproj`（Deployment Target iOS 18.0，Swift 6.0）
-- [x] 实现 `APIClient`、`SSEClient`、`KeychainStore`、`AuthenticatedImage`
-- [x] 实现 `ServerSetupView`、`LibraryView`（含 PNG/JSON 角色卡导入）、`SessionListView`
-- [x] 实现 `ChatView` + `ChatViewModel`（流式打字机节流、思考块折叠、停止生成、重说/Swipe 切换、续写、编辑/回溯删除、发图、场景设置、前台恢复）
-- [x] 实现 `SettingsView`（服务端状态、模型供应商管理、Persona、记忆/叙事开关）
-- [ ] 在 Xcode 27.3 中打开并运行到 iOS 27.0 真机完成全链路联调
+### Phase 2：SwiftUI 客户端（编写完成，待 Mac 上编译和真机联调）
+- [x] 连接、首页、开局、聊天、存档、角色卡、世界、导入、设置九个页面
+- [x] 翻页动画、加载页、App 图标（浅色、深色、单色）
+- [x] 发图，并真的让模型看图
+- [ ] 在 Xcode 里编译，跑一遍 `ios/Checks`
+- [ ] 在模拟器和 iOS 27.0 真机上完成全链路联调
 
-### Phase 3：酒馆进阶体验与真机打磨（按需迭代）
-- [ ] 相册/文件导入 PNG v2/v3 角色卡
-- [ ] 聊天发图（压缩上传 + Vision 描述）
-- [ ] 思考块折叠、Markdown 富文本排版升级（`swift-markdown-ui`）
-- [ ] 记忆检查器 / 场景状态板 / 编年史原生页面
+### Phase 3：按需迭代
+- [ ] 在手机上翻看和修改记忆
+- [ ] 世界书、新建世界
+- [ ] 网页上传的立绘同步到手机
 - [ ] Tailscale 远程连回家 + iOS 27.0 真机日常使用

@@ -1,0 +1,1070 @@
+[
+ {
+  "call": "GET /health",
+  "type": "health",
+  "json": {
+   "ok": true,
+   "version": "0.6.7",
+   "yantrikdb": {
+    "connected": true,
+    "mode": "memory"
+   },
+   "active_provider": {
+    "id": "mock",
+    "label": "Mock (scripted)",
+    "kind": "mock",
+    "model": "mock",
+    "supports_vision": false
+   }
+  }
+ },
+ {
+  "call": "GET /config",
+  "type": "settings",
+  "json": {
+   "yantrikdb": {
+    "kind": "memory"
+   },
+   "providers": [
+    {
+     "id": "mock",
+     "kind": "mock",
+     "label": "Mock (scripted)",
+     "model": "mock",
+     "has_api_key": false
+    }
+   ],
+   "active_provider_id": "mock",
+   "user_persona": {
+    "id": "default",
+    "name": "You"
+   },
+   "user_personas": [
+    {
+     "id": "default",
+     "name": "You"
+    }
+   ],
+   "active_persona_id": "default"
+  }
+ },
+ {
+  "call": "PUT /config",
+  "type": "settings",
+  "json": {
+   "yantrikdb": {
+    "kind": "memory"
+   },
+   "providers": [
+    {
+     "id": "p1",
+     "kind": "openai-compat",
+     "label": "书店的电脑",
+     "base_url": "http://127.0.0.1:57276/v1",
+     "model": "m",
+     "supports_vision": false,
+     "has_api_key": true
+    }
+   ],
+   "active_provider_id": "p1",
+   "user_persona": {
+    "id": "default",
+    "name": "You"
+   },
+   "user_personas": [
+    {
+     "id": "me",
+     "name": "林远"
+    }
+   ],
+   "active_persona_id": "me"
+  }
+ },
+ {
+  "call": "POST /characters/builtin",
+  "type": "card",
+  "json": {
+   "character": {
+    "id": "-d5a4d0c2",
+    "name": "阿任",
+    "description": "沉稳的书店老板，守着海边小镇的盐岸书店。",
+    "personality": "话少，看得多，冷幽默。听的时候比说的时候多。担心谁的时候不会直说，会去烧水、找毯子。",
+    "scenario": "你走进阿任的二手书店，外面在下雨，店里只亮着一盏灯。",
+    "greetings": [
+     "*从账本上抬起头* 找到想看的了？"
+    ],
+    "builtin": "ren",
+    "as_shipped": true
+   }
+  }
+ },
+ {
+  "call": "POST /characters/import",
+  "type": "card",
+  "json": {
+   "character": {
+    "id": "-c5387f8b",
+    "name": "阿岚",
+    "description": "灯塔看守。话不多。",
+    "tags": [
+     "海"
+    ],
+    "greetings": [
+     "*他没回头。* 门关上。"
+    ]
+   }
+  }
+ },
+ {
+  "call": "POST /characters/import",
+  "type": "error",
+  "json": {
+   "error": {
+    "code": "INTERNAL_ERROR",
+    "message": "PNG has no ccv3/chara tEXt chunk"
+   }
+  }
+ },
+ {
+  "call": "PATCH /characters/-c5387f8b",
+  "type": "card",
+  "json": {
+   "character": {
+    "id": "-c5387f8b",
+    "name": "阿岚",
+    "description": "灯塔看守。话不多。",
+    "tags": [
+     "海",
+     "灯塔"
+    ],
+    "greetings": [
+     "门关上。",
+     "你来了。"
+    ],
+    "world_ids": [],
+    "greeting_moods": [
+     "calm",
+     "smile"
+    ],
+    "color": "#5DB9FF"
+   }
+  }
+ },
+ {
+  "call": "GET /characters",
+  "type": "cards",
+  "json": {
+   "characters": [
+    {
+     "id": "-c5387f8b",
+     "name": "阿岚",
+     "description": "灯塔看守。话不多。",
+     "tags": [
+      "海",
+      "灯塔"
+     ],
+     "greetings": [
+      "门关上。",
+      "你来了。"
+     ],
+     "world_ids": [],
+     "greeting_moods": [
+      "calm",
+      "smile"
+     ],
+     "color": "#5DB9FF"
+    },
+    {
+     "id": "-d5a4d0c2",
+     "name": "阿任",
+     "description": "沉稳的书店老板，守着海边小镇的盐岸书店。",
+     "personality": "话少，看得多，冷幽默。听的时候比说的时候多。担心谁的时候不会直说，会去烧水、找毯子。",
+     "scenario": "你走进阿任的二手书店，外面在下雨，店里只亮着一盏灯。",
+     "greetings": [
+      "*从账本上抬起头* 找到想看的了？"
+     ],
+     "builtin": "ren",
+     "as_shipped": true
+    }
+   ]
+  }
+ },
+ {
+  "call": "GET /worlds",
+  "type": "worlds",
+  "json": {
+   "worlds": []
+  }
+ },
+ {
+  "call": "POST /sessions",
+  "type": "game",
+  "json": {
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:17.847Z",
+    "preview": "*从账本上抬起头* 找到想看的了？",
+    "turn_count": 1,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   },
+   "turns": [
+    {
+     "id": "ebd8da04-088b-40b5-8017-b8080a09e3b4",
+     "role": "assistant",
+     "speaker": "-d5a4d0c2",
+     "content": "*从账本上抬起头* 找到想看的了？",
+     "created_at": "2027-01-02T10:56:17.847Z",
+     "session_id": "s-myeb3k53-c974d5",
+     "swipes": [
+      "*从账本上抬起头* 找到想看的了？"
+     ],
+     "swipe_index": 0
+    }
+   ]
+  }
+ },
+ {
+  "call": "POST /sessions",
+  "type": "game",
+  "json": {
+   "session": {
+    "id": "s-myeb3k59-814efc",
+    "title": "末班缆车",
+    "character_ids": [
+     "story-myeb3k57-wybg"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.853Z",
+    "last_at": "2027-01-02T10:56:17.853Z",
+    "preview": "*缆车停在半山。*",
+    "turn_count": 1,
+    "greeting_index": 0,
+    "intensity_id": "neutral",
+    "scene_kind": "solo",
+    "scene_participants": [
+     "user",
+     "story-myeb3k57-wybg"
+    ],
+    "scene_id": "scene-myeb3k59-cgx8",
+    "scene_created_at": "2027-01-02T10:56:17.853Z"
+   },
+   "turns": [
+    {
+     "id": "1d635e2f-45c0-4ddc-81e7-56aae5d38bd4",
+     "role": "assistant",
+     "speaker": "story-myeb3k57-wybg",
+     "content": "*缆车停在半山。*",
+     "created_at": "2027-01-02T10:56:17.853Z",
+     "session_id": "s-myeb3k59-814efc",
+     "swipes": [
+      "*缆车停在半山。*"
+     ],
+     "swipe_index": 0
+    }
+   ]
+  }
+ },
+ {
+  "call": "message {\"mode\":\"send\",\"content\":\"你好 ((慢一点))\",\"speaker_id\":\"-d5a4d0c2\"}",
+  "type": "created",
+  "json": {
+   "user_turn": {
+    "id": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+    "role": "user",
+    "speaker": "user",
+    "content": "你好 ((慢一点))",
+    "created_at": "2027-01-02T10:56:17.884Z",
+    "session_id": "s-myeb3k53-c974d5"
+   },
+   "assistant_turn_id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+   "speaker": "-d5a4d0c2"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"send\",\"content\":\"你好 ((慢一点))\",\"speaker_id\":\"-d5a4d0c2\"}",
+  "type": "piece",
+  "json": {
+   "text": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"send\",\"content\":\"你好 ((慢一点))\",\"speaker_id\":\"-d5a4d0c2\"}",
+  "type": "finished",
+  "json": {
+   "assistant_turn": {
+    "id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+    "role": "assistant",
+    "speaker": "-d5a4d0c2",
+    "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+    "created_at": "2027-01-02T10:56:17.901Z",
+    "session_id": "s-myeb3k53-c974d5",
+    "in_reply_to": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+    "swipes": [
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+    ],
+    "swipe_index": 0
+   },
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:17.901Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 3,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   },
+   "recalled": [
+    {
+     "rid": "mem-4",
+     "text": "First message template: *从账本上抬起头* 找到想看的了？",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-1",
+     "text": "Description of 阿任: 沉稳的书店老板，守着海边小镇的盐岸书店。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-2",
+     "text": "Personality of 阿任: 话少，看得多，冷幽默。听的时候比说的时候多。担心谁的时候不会直说，会去烧水、找毯子。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-3",
+     "text": "Scenario: 你走进阿任的二手书店，外面在下雨，店里只亮着一盏灯。",
+     "from": "sure"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 420,
+    "completion_tokens": 6
+   }
+  }
+ },
+ {
+  "call": "message {\"mode\":\"regenerate\",\"target_turn_id\":\"2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4\"}",
+  "type": "created",
+  "json": {
+   "user_turn": {
+    "id": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+    "role": "user",
+    "speaker": "user",
+    "content": "你好 ((慢一点))",
+    "created_at": "2027-01-02T10:56:17.884Z",
+    "session_id": "s-myeb3k53-c974d5"
+   },
+   "assistant_turn_id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+   "speaker": "-d5a4d0c2"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"regenerate\",\"target_turn_id\":\"2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4\"}",
+  "type": "piece",
+  "json": {
+   "text": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"regenerate\",\"target_turn_id\":\"2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4\"}",
+  "type": "finished",
+  "json": {
+   "assistant_turn": {
+    "id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+    "role": "assistant",
+    "speaker": "-d5a4d0c2",
+    "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+    "created_at": "2027-01-02T10:56:17.901Z",
+    "session_id": "s-myeb3k53-c974d5",
+    "in_reply_to": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+    "swipes": [
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+    ],
+    "swipe_index": 1
+   },
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:17.901Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 3,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   },
+   "recalled": [
+    {
+     "rid": "mem-4",
+     "text": "First message template: *从账本上抬起头* 找到想看的了？",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-1",
+     "text": "Description of 阿任: 沉稳的书店老板，守着海边小镇的盐岸书店。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-2",
+     "text": "Personality of 阿任: 话少，看得多，冷幽默。听的时候比说的时候多。担心谁的时候不会直说，会去烧水、找毯子。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-3",
+     "text": "Scenario: 你走进阿任的二手书店，外面在下雨，店里只亮着一盏灯。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-8",
+     "text": "抬起头，把马灯往你这边推了推。",
+     "from": "scene"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 502,
+    "completion_tokens": 6
+   }
+  }
+ },
+ {
+  "call": "message {\"mode\":\"continue\",\"target_turn_id\":\"2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4\"}",
+  "type": "created",
+  "json": {
+   "user_turn": null,
+   "assistant_turn_id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+   "speaker": "-d5a4d0c2"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"continue\",\"target_turn_id\":\"2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4\"}",
+  "type": "piece",
+  "json": {
+   "text": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"continue\",\"target_turn_id\":\"2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4\"}",
+  "type": "finished",
+  "json": {
+   "assistant_turn": {
+    "id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+    "role": "assistant",
+    "speaker": "-d5a4d0c2",
+    "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+    "created_at": "2027-01-02T10:56:17.901Z",
+    "session_id": "s-myeb3k53-c974d5",
+    "in_reply_to": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+    "swipes": [
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+    ],
+    "swipe_index": 1
+   },
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:17.901Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 3,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   },
+   "recalled": [
+    {
+     "rid": "mem-1",
+     "text": "Description of 阿任: 沉稳的书店老板，守着海边小镇的盐岸书店。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-2",
+     "text": "Personality of 阿任: 话少，看得多，冷幽默。听的时候比说的时候多。担心谁的时候不会直说，会去烧水、找毯子。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-3",
+     "text": "Scenario: 你走进阿任的二手书店，外面在下雨，店里只亮着一盏灯。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-4",
+     "text": "First message template: *从账本上抬起头* 找到想看的了？",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-8",
+     "text": "抬起头，把马灯往你这边推了推。",
+     "from": "scene"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 428,
+    "completion_tokens": 12
+   }
+  }
+ },
+ {
+  "call": "message {\"mode\":\"speak\",\"speaker_id\":\"-c5387f8b\"}",
+  "type": "created",
+  "json": {
+   "user_turn": null,
+   "assistant_turn_id": "a794ca8d-4839-4f5f-b786-a06a057acd15",
+   "speaker": "-c5387f8b"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"speak\",\"speaker_id\":\"-c5387f8b\"}",
+  "type": "piece",
+  "json": {
+   "text": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+  }
+ },
+ {
+  "call": "message {\"mode\":\"speak\",\"speaker_id\":\"-c5387f8b\"}",
+  "type": "finished",
+  "json": {
+   "assistant_turn": {
+    "id": "a794ca8d-4839-4f5f-b786-a06a057acd15",
+    "role": "assistant",
+    "speaker": "-c5387f8b",
+    "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+    "created_at": "2027-01-02T10:56:19.505Z",
+    "session_id": "s-myeb3k53-c974d5",
+    "swipes": [
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+    ],
+    "swipe_index": 0
+   },
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:19.505Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 4,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   },
+   "recalled": [
+    {
+     "rid": "mem-5",
+     "text": "Description of 阿岚: 灯塔看守。话不多。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-6",
+     "text": "First message template: *他没回头。* 门关上。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-7",
+     "text": "First message template of 阿岚: 门关上。",
+     "from": "sure"
+    },
+    {
+     "rid": "mem-8",
+     "text": "抬起头，把马灯往你这边推了推。",
+     "from": "scene"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 396,
+    "completion_tokens": 6
+   }
+  }
+ },
+ {
+  "call": "GET /sessions/s-myeb3k53-c974d5/turns",
+  "type": "turns",
+  "json": {
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:19.505Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 4,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   },
+   "turns": [
+    {
+     "id": "ebd8da04-088b-40b5-8017-b8080a09e3b4",
+     "role": "assistant",
+     "speaker": "-d5a4d0c2",
+     "content": "*从账本上抬起头* 找到想看的了？",
+     "created_at": "2027-01-02T10:56:17.847Z",
+     "session_id": "s-myeb3k53-c974d5",
+     "swipes": [
+      "*从账本上抬起头* 找到想看的了？"
+     ],
+     "swipe_index": 0
+    },
+    {
+     "id": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+     "role": "user",
+     "speaker": "user",
+     "content": "你好 ((慢一点))",
+     "created_at": "2027-01-02T10:56:17.884Z",
+     "session_id": "s-myeb3k53-c974d5"
+    },
+    {
+     "id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+     "role": "assistant",
+     "speaker": "-d5a4d0c2",
+     "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+     "created_at": "2027-01-02T10:56:17.901Z",
+     "session_id": "s-myeb3k53-c974d5",
+     "in_reply_to": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+     "swipes": [
+      "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+      "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+     ],
+     "swipe_index": 1
+    },
+    {
+     "id": "a794ca8d-4839-4f5f-b786-a06a057acd15",
+     "role": "assistant",
+     "speaker": "-c5387f8b",
+     "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+     "created_at": "2027-01-02T10:56:19.505Z",
+     "session_id": "s-myeb3k53-c974d5",
+     "swipes": [
+      "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+     ],
+     "swipe_index": 0
+    }
+   ],
+   "generating": false
+  }
+ },
+ {
+  "call": "PATCH /sessions/s-myeb3k53-c974d5/turns/2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+  "type": "turn",
+  "json": {
+   "turn": {
+    "id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+    "role": "assistant",
+    "speaker": "-d5a4d0c2",
+    "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+    "created_at": "2027-01-02T10:56:17.901Z",
+    "session_id": "s-myeb3k53-c974d5",
+    "in_reply_to": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9",
+    "swipes": [
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”",
+     "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+    ],
+    "swipe_index": 0
+   },
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:19.505Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 4,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   }
+  }
+ },
+ {
+  "call": "PATCH /sessions/s-myeb3k53-c974d5/turns/ebd8da04-088b-40b5-8017-b8080a09e3b4",
+  "type": "turn",
+  "json": {
+   "turn": {
+    "id": "ebd8da04-088b-40b5-8017-b8080a09e3b4",
+    "role": "assistant",
+    "speaker": "-d5a4d0c2",
+    "content": "换一句。",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "session_id": "s-myeb3k53-c974d5",
+    "swipes": [
+     "换一句。"
+    ],
+    "swipe_index": 0
+   },
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "阿任 & 阿岚",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:19.505Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 4,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z"
+   }
+  }
+ },
+ {
+  "call": "GET /sessions/s-myeb3k53-c974d5/scene",
+  "type": "scene",
+  "json": {
+   "scene": {
+    "present": [],
+    "goals": [
+     "找到钥匙"
+    ],
+    "inventory": [
+     "马灯"
+    ],
+    "location": "盐页书店",
+    "time": "深夜",
+    "mood": "安静",
+    "updated_at": "2027-01-02T10:56:19.413Z",
+    "calm": 1,
+    "cooldown": 0
+   },
+   "chapters": []
+  }
+ },
+ {
+  "call": "POST /sessions/s-myeb3k53-c974d5/suggestions",
+  "type": "lines",
+  "json": {
+   "lines": [
+    "我来帮你。",
+    "门外是谁？",
+    "*我吹灭了灯。*"
+   ]
+  }
+ },
+ {
+  "call": "POST /sessions/s-myeb3k53-c974d5/fork",
+  "type": "game",
+  "json": {
+   "session": {
+    "id": "s-myeb3mo0-90b12a",
+    "title": "另一条路",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:21.120Z",
+    "preview": "你好 ((慢一点))",
+    "turn_count": 2,
+    "greeting_index": 0,
+    "author_note": "雨别停",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z",
+    "parent_session_id": "s-myeb3k53-c974d5",
+    "forked_at_turn_id": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9"
+   },
+   "turns": [
+    {
+     "id": "53af3124-bf49-4ba2-8811-9e4b673db6d9",
+     "role": "assistant",
+     "speaker": "-d5a4d0c2",
+     "content": "换一句。",
+     "created_at": "2027-01-02T10:56:17.847Z",
+     "session_id": "s-myeb3mo0-90b12a",
+     "swipes": [
+      "换一句。"
+     ],
+     "swipe_index": 0
+    },
+    {
+     "id": "23406e7d-e646-4f97-896a-2e5e4870750c",
+     "role": "user",
+     "speaker": "user",
+     "content": "你好 ((慢一点))",
+     "created_at": "2027-01-02T10:56:17.884Z",
+     "session_id": "s-myeb3mo0-90b12a"
+    }
+   ]
+  }
+ },
+ {
+  "call": "PATCH /sessions/s-myeb3k53-c974d5",
+  "type": "save",
+  "json": {
+   "session": {
+    "id": "s-myeb3k53-c974d5",
+    "title": "雨夜",
+    "character_ids": [
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "persona_id": "me",
+    "preset_id": "slow_burn",
+    "created_at": "2027-01-02T10:56:17.847Z",
+    "last_at": "2027-01-02T10:56:19.505Z",
+    "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+    "turn_count": 4,
+    "greeting_index": 0,
+    "author_note": "",
+    "intensity_id": "neutral",
+    "scene_kind": "group",
+    "scene_participants": [
+     "user",
+     "-d5a4d0c2",
+     "-c5387f8b"
+    ],
+    "scene_id": "scene-myeb3k53-64jv",
+    "scene_created_at": "2027-01-02T10:56:17.847Z",
+    "author_note_depth": 4
+   }
+  }
+ },
+ {
+  "call": "GET /search?q=%E5%9D%90%E5%90%A7",
+  "type": "search",
+  "json": {
+   "hits": [
+    {
+     "session_id": "s-myeb3k53-c974d5",
+     "title": "雨夜",
+     "turn_id": "2ba1ac89-3f27-4b7a-b1c9-8197c9147eb4",
+     "role": "assistant",
+     "speaker": "-d5a4d0c2",
+     "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+    },
+    {
+     "session_id": "s-myeb3k53-c974d5",
+     "title": "雨夜",
+     "turn_id": "a794ca8d-4839-4f5f-b786-a06a057acd15",
+     "role": "assistant",
+     "speaker": "-c5387f8b",
+     "content": "*抬起头，把马灯往你这边推了推。*\n\n“坐吧。”"
+    }
+   ],
+   "more": false
+  }
+ },
+ {
+  "call": "POST /attachments",
+  "type": "upload",
+  "json": {
+   "id": "6bf2c5db8a96a128a6f0dc40d1a203ff3cf13c28585c73ec9a8a43e5b430f268",
+   "mime": "image/png",
+   "bytes": 4027
+  }
+ },
+ {
+  "call": "POST /sessions/s-myeb3k53-c974d5/describe",
+  "type": "error",
+  "json": {
+   "error": {
+    "code": "NO_VISION_MODEL",
+    "message": "No model is set up to look at pictures."
+   }
+  }
+ },
+ {
+  "call": "GET /sessions",
+  "type": "saves",
+  "json": {
+   "sessions": [
+    {
+     "id": "s-myeb3mo0-90b12a",
+     "title": "另一条路",
+     "character_ids": [
+      "-d5a4d0c2",
+      "-c5387f8b"
+     ],
+     "persona_id": "me",
+     "preset_id": "slow_burn",
+     "created_at": "2027-01-02T10:56:17.847Z",
+     "last_at": "2027-01-02T10:56:21.120Z",
+     "preview": "你好 ((慢一点))",
+     "turn_count": 2,
+     "greeting_index": 0,
+     "author_note": "雨别停",
+     "intensity_id": "neutral",
+     "scene_kind": "group",
+     "scene_participants": [
+      "user",
+      "-d5a4d0c2",
+      "-c5387f8b"
+     ],
+     "scene_id": "scene-myeb3k53-64jv",
+     "scene_created_at": "2027-01-02T10:56:17.847Z",
+     "parent_session_id": "s-myeb3k53-c974d5",
+     "forked_at_turn_id": "abb7eb39-d4d6-4f8c-89c5-12629690f8a9"
+    },
+    {
+     "id": "s-myeb3k53-c974d5",
+     "title": "雨夜",
+     "character_ids": [
+      "-d5a4d0c2",
+      "-c5387f8b"
+     ],
+     "persona_id": "me",
+     "preset_id": "slow_burn",
+     "created_at": "2027-01-02T10:56:17.847Z",
+     "last_at": "2027-01-02T10:56:19.505Z",
+     "preview": "*抬起头，把马灯往你这边推了推。* “坐吧。”",
+     "turn_count": 4,
+     "greeting_index": 0,
+     "author_note": "",
+     "intensity_id": "neutral",
+     "scene_kind": "group",
+     "scene_participants": [
+      "user",
+      "-d5a4d0c2",
+      "-c5387f8b"
+     ],
+     "scene_id": "scene-myeb3k53-64jv",
+     "scene_created_at": "2027-01-02T10:56:17.847Z",
+     "author_note_depth": 4
+    },
+    {
+     "id": "s-myeb3k59-814efc",
+     "title": "末班缆车",
+     "character_ids": [
+      "story-myeb3k57-wybg"
+     ],
+     "persona_id": "me",
+     "preset_id": "slow_burn",
+     "created_at": "2027-01-02T10:56:17.853Z",
+     "last_at": "2027-01-02T10:56:17.853Z",
+     "preview": "*缆车停在半山。*",
+     "turn_count": 1,
+     "greeting_index": 0,
+     "intensity_id": "neutral",
+     "scene_kind": "solo",
+     "scene_participants": [
+      "user",
+      "story-myeb3k57-wybg"
+     ],
+     "scene_id": "scene-myeb3k59-cgx8",
+     "scene_created_at": "2027-01-02T10:56:17.853Z"
+    }
+   ]
+  }
+ }
+]

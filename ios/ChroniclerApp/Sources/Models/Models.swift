@@ -1,293 +1,178 @@
 import Foundation
 
-// MARK: - Error Envelope
+// The server writes snake_case; the decoder turns it into these names.
 
-struct APIErrorEnvelope: Decodable {
-    struct Detail: Decodable {
-        let code: String
-        let message: String
-    }
-    let error: Detail
-}
-
-enum ChroniclerError: LocalizedError {
-    case notConfigured
-    case invalidURL
-    case unauthorized
-    case server(code: String, message: String)
-    case httpStatus(Int, String)
-    case decoding(String)
+enum ServerError: LocalizedError, Equatable {
+    case notConnected
+    case badAddress
+    case refused
+    case said(code: String, message: String)
+    case status(Int)
+    case unreadable(String)
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured:
-            return "尚未配置服务器地址"
-        case .invalidURL:
-            return "服务器地址格式无效"
-        case .unauthorized:
-            return "认证失败：请检查 Bearer Token 是否正确"
-        case .server(_, let message):
-            return message
-        case .httpStatus(let status, let message):
-            return "HTTP \(status): \(message)"
-        case .decoding(let detail):
-            return "数据解析失败：\(detail)"
+        case .notConnected: return "还没连上服务器。"
+        case .badAddress: return "这个地址看不懂。要像 http://192.168.1.20:3001 这样写。"
+        case .refused: return "令牌不对。看看服务器上 CHRONICLER_API_TOKEN 是怎么写的。"
+        case .said(_, let message): return message
+        case .status(let code): return "服务器回了 \(code)，不知道怎么了。"
+        case .unreadable(let detail): return "服务器的回答读不懂：\(detail)"
         }
     }
 }
 
-// MARK: - Health
-
-struct HealthResponse: Decodable, Sendable {
-    struct YantrikStatus: Decodable, Sendable {
+struct Health: Decodable, Equatable, Sendable {
+    struct Memory: Decodable, Equatable, Sendable {
         let connected: Bool
         let mode: String
-    }
-    struct ActiveProviderSummary: Decodable, Sendable {
-        let id: String
-        let label: String
-        let kind: String?
-        let model: String
-        let supportsVision: Bool
-
-        enum CodingKeys: String, CodingKey {
-            case id, label, kind, model
-            case supportsVision = "supports_vision"
-        }
     }
 
     let ok: Bool
     let version: String
-    let yantrikdb: YantrikStatus
-    let activeProvider: ActiveProviderSummary?
-
-    enum CodingKeys: String, CodingKey {
-        case ok, version, yantrikdb
-        case activeProvider = "active_provider"
-    }
+    let yantrikdb: Memory
 }
 
-// MARK: - Server Config
-
-struct UserPersona: Codable, Identifiable, Hashable, Sendable {
+/// A character. "Character" is already the name of a letter in Swift.
+struct Card: Decodable, Identifiable, Hashable, Sendable {
     var id: String
     var name: String
-    var description: String?
-}
-
-struct ProviderEntry: Codable, Identifiable, Hashable, Sendable {
-    var id: String
-    var kind: String
-    var label: String
-    var baseUrl: String?
-    /// Write-only when sending updates; omitted by server GET responses.
-    var apiKey: String?
-    var hasApiKey: Bool?
-    var apiKeyLast4: String?
-    var model: String
-    var disableThinking: Bool?
-    var temperature: Double?
-    var topP: Double?
-    var maxResponseTokens: Int?
-    var supportsVision: Bool?
-
-    enum CodingKeys: String, CodingKey {
-        case id, kind, label, model, temperature
-        case baseUrl = "base_url"
-        case apiKey = "api_key"
-        case hasApiKey = "has_api_key"
-        case apiKeyLast4 = "api_key_last4"
-        case disableThinking = "disable_thinking"
-        case topP = "top_p"
-        case maxResponseTokens = "max_response_tokens"
-        case supportsVision = "supports_vision"
-    }
-}
-
-struct ServerConfig: Codable, Sendable {
-    var activeProviderId: String?
-    var extractionProviderId: String?
-    var providers: [ProviderEntry]
-    var userPersonas: [UserPersona]?
-    var activePersonaId: String?
-    var sceneTracking: Bool?
-    var pacing: String?
-    var consequences: Bool?
-    var storySummary: Bool?
-    var enactTraits: Bool?
-    var proactiveMode: String?
-    var proactiveIdleSeconds: Int?
-    var defaultPresetId: String?
-    var defaultIntensityId: String?
-
-    enum CodingKeys: String, CodingKey {
-        case providers, pacing, consequences
-        case activeProviderId = "active_provider_id"
-        case extractionProviderId = "extraction_provider_id"
-        case userPersonas = "user_personas"
-        case activePersonaId = "active_persona_id"
-        case sceneTracking = "scene_tracking"
-        case storySummary = "story_summary"
-        case enactTraits = "enact_traits"
-        case proactiveMode = "proactive_mode"
-        case proactiveIdleSeconds = "proactive_idle_seconds"
-        case defaultPresetId = "default_preset_id"
-        case defaultIntensityId = "default_intensity_id"
-    }
-}
-
-// MARK: - Character
-
-struct Character: Codable, Identifiable, Hashable, Sendable {
-    let id: String
-    var name: String
-    var worldId: String?
-    var worldIds: [String]?
     var avatarUrl: String?
     var description: String?
     var personality: String?
     var scenario: String?
+    var mesExample: String?
     var greetings: [String]?
+    var greetingMoods: [String]?
     var tags: [String]?
+    var worldIds: [String]?
     var color: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id, name, description, personality, scenario, greetings, tags, color
-        case worldId = "world_id"
-        case worldIds = "world_ids"
-        case avatarUrl = "avatar_url"
-    }
+    /// Which of the seven that come with Chronicler, if any.
+    var builtin: String?
+    /// Nobody has rewritten them yet.
+    var asShipped: Bool?
 }
 
-struct CharacterListResponse: Decodable {
-    let characters: [Character]
+struct World: Decodable, Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    var description: String?
 }
 
-struct CharacterEnvelope: Decodable {
-    let character: Character
-}
-
-// MARK: - Session & Turns
-
-struct SessionMeta: Codable, Identifiable, Hashable, Sendable {
+struct Save: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     var title: String
     var characterIds: [String]
-    var createdAt: String
+    var createdAt: String?
     var lastAt: String
-    var preview: String
+    var preview: String?
     var turnCount: Int
-    var greetingIndex: Int?
     var authorNote: String?
     var authorNoteDepth: Int?
-    var sceneKind: String
     var personaId: String?
     var presetId: String?
     var intensityId: String?
+    var worldIds: [String]?
+    var parentSessionId: String?
+}
 
-    enum CodingKeys: String, CodingKey {
-        case id, title, preview
-        case characterIds = "character_ids"
-        case createdAt = "created_at"
-        case lastAt = "last_at"
-        case turnCount = "turn_count"
-        case greetingIndex = "greeting_index"
-        case authorNote = "author_note"
-        case authorNoteDepth = "author_note_depth"
-        case sceneKind = "scene_kind"
-        case personaId = "persona_id"
-        case presetId = "preset_id"
-        case intensityId = "intensity_id"
+struct ChatTurn: Decodable, Identifiable, Hashable, Sendable {
+    struct Attachment: Decodable, Identifiable, Hashable, Sendable {
+        let id: String
+        var description: String?
     }
-}
 
-struct TurnAttachment: Codable, Identifiable, Hashable, Sendable {
     let id: String
-    let kind: String
-    let mime: String
-    let width: Int
-    let height: Int
-    var description: String
-}
-
-struct ChatTurn: Codable, Identifiable, Hashable, Sendable {
-    let id: String
-    var role: String // "user" | "assistant" | "system"
+    /// "user", "assistant" or "system"
+    var role: String
     var speaker: String
     var content: String
-    var createdAt: String
-    var sessionId: String
-    var inReplyTo: String?
+    var sessionId: String?
     var swipes: [String]?
     var swipeIndex: Int?
-    var attachments: [TurnAttachment]?
+    var attachments: [Attachment]?
 
-    enum CodingKeys: String, CodingKey {
-        case id, role, speaker, content, swipes, attachments
-        case createdAt = "created_at"
-        case sessionId = "session_id"
-        case inReplyTo = "in_reply_to"
-        case swipeIndex = "swipe_index"
+    var versions: Int { max(1, swipes?.count ?? 1) }
+    var version: Int { min(versions - 1, max(0, swipeIndex ?? versions - 1)) }
+}
+
+/// Where the story is right now.
+struct SceneBoard: Decodable, Equatable, Sendable {
+    var location: String?
+    var time: String?
+    var mood: String?
+    var present: [String]?
+    var goals: [String]?
+    var inventory: [String]?
+
+    var place: String? {
+        guard let location, !location.isEmpty else { return nil }
+        return [location, time ?? ""].filter { !$0.isEmpty }.joined(separator: "，")
     }
+}
 
-    var effectiveSwipeIndex: Int {
-        swipeIndex ?? max(0, (swipes?.count ?? 1) - 1)
+/// Something that came back to a character while answering.
+struct Recalled: Decodable, Identifiable, Hashable, Sendable {
+    let rid: String
+    let text: String
+    let from: String
+
+    var id: String { rid }
+
+    var origin: String {
+        switch from {
+        case "past": return "已经不算数了"
+        case "lore": return "世界书里写的"
+        case "card": return "角色卡里写的"
+        case "scene": return "只管这一幕"
+        case "sure": return "记准了"
+        default: return "猜的，还没确认"
+        }
     }
-
-    var swipeCount: Int {
-        max(1, swipes?.count ?? 1)
-    }
 }
 
-struct SessionListResponse: Decodable {
-    let sessions: [SessionMeta]
+struct SearchHit: Decodable, Identifiable, Hashable, Sendable {
+    let sessionId: String
+    let title: String
+    let turnId: String
+    let role: String
+    let speaker: String
+    let content: String
+
+    var id: String { turnId }
 }
 
-struct SessionCreateResponse: Decodable {
-    let session: SessionMeta
-    let turns: [ChatTurn]
+// MARK: - Answers
+
+struct CardsAnswer: Decodable, Sendable { let characters: [Card] }
+struct CardAnswer: Decodable, Sendable { let character: Card }
+struct WorldsAnswer: Decodable, Sendable { let worlds: [World] }
+struct SavesAnswer: Decodable, Sendable { let sessions: [Save] }
+struct SaveAnswer: Decodable, Sendable { let session: Save }
+struct GameAnswer: Decodable, Sendable { let session: Save; let turns: [ChatTurn] }
+struct TurnsAnswer: Decodable, Sendable { let session: Save; let turns: [ChatTurn]; let generating: Bool }
+struct TurnAnswer: Decodable, Sendable { let turn: ChatTurn; let session: Save }
+struct SceneAnswer: Decodable, Sendable { let scene: SceneBoard?; let chapters: [String] }
+struct LinesAnswer: Decodable, Sendable { let lines: [String] }
+struct SearchAnswer: Decodable, Sendable { let hits: [SearchHit]; let more: Bool }
+struct UploadAnswer: Decodable, Sendable { let id: String }
+struct SightAnswer: Decodable, Sendable { let description: String; var problem: String?; var detail: String? }
+struct ErrorAnswer: Decodable, Sendable {
+    struct Detail: Decodable, Sendable { let code: String; let message: String }
+    let error: Detail
 }
 
-struct SessionEnvelope: Decodable {
-    let session: SessionMeta
-}
-
-struct TurnsResponse: Decodable {
-    let session: SessionMeta
-    let turns: [ChatTurn]
-    let generating: Bool
-}
-
-struct TurnUpdateResponse: Decodable {
-    let turn: ChatTurn
-    let session: SessionMeta
-}
-
-struct TurnDeleteResponse: Decodable {
-    let ok: Bool
-    let session: SessionMeta
-    let remaining: Int
-}
-
-struct AttachmentUploadResponse: Decodable, Sendable {
-    let id: String
-    let mime: String
-    let bytes: Int
-}
-
-struct AbortResponse: Decodable {
-    let ok: Bool
-    let aborted: Bool
-}
-
-// MARK: - SSE Stream Events
+// MARK: - A reply on its way
 
 enum StreamEvent: Sendable {
-    case turnCreated(userTurn: ChatTurn?, assistantTurnId: String)
-    case status(phase: String)
-    case thinking(String)
-    case delta(String)
-    case tool(name: String, state: String, summary: String?)
-    case done(assistantTurn: ChatTurn, session: SessionMeta)
-    case error(code: String, message: String)
+    struct Created: Decodable, Sendable { let userTurn: ChatTurn?; let assistantTurnId: String; let speaker: String? }
+    struct Piece: Decodable, Sendable { let text: String }
+    struct Finished: Decodable, Sendable { let assistantTurn: ChatTurn; let session: Save; let recalled: [Recalled]? }
+
+    case created(Created)
+    case piece(String)
+    case finished(Finished)
+    case failed(code: String, message: String)
+    /// Thinking, tools, progress: nothing to show, but the server is alive.
+    case other
 }

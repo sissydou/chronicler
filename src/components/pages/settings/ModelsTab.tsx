@@ -97,9 +97,9 @@ export function ModelsTab({ cfg, set }: TabProps) {
       )}
       {real.length > 0 && (
         <div className="c-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-          <span className="c-hint">{mobileSyncMsg ?? "模型配置会自动同步给 iOS 客户端"}</span>
+          <span className="c-hint">{mobileSyncMsg ?? "所有设置已与服务端 / iOS 双向自动同步"}</span>
           <button type="button" className="c-link" onClick={() => void pushToMobileServer()}>
-            立即同步到 iOS / 服务端
+            立即同步到服务端
           </button>
         </div>
       )}

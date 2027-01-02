@@ -118,26 +118,76 @@ export interface ChroniclerConfig {
 
 const STORAGE_KEY = "chronicler.config.v1";
 
-let initialServerSyncScheduled = false;
-
 export function loadConfig(): ChroniclerConfig {
   if (typeof localStorage === "undefined") return defaultConfig();
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return defaultConfig();
   try {
     const parsed = JSON.parse(raw) as ChroniclerConfig;
-    const cfg = migratePersonas({ ...defaultConfig(), ...parsed });
-    // Mirror existing browser providers to the local server once on boot so
-    // the native iOS client automatically inherits Web-configured models.
-    if (!initialServerSyncScheduled && typeof window !== "undefined") {
-      initialServerSyncScheduled = true;
-      if (cfg.providers.some((p) => p.kind !== "mock")) {
-        void syncConfigToServer(cfg);
-      }
-    }
-    return cfg;
+    return migratePersonas({ ...defaultConfig(), ...parsed });
   } catch {
     return defaultConfig();
+  }
+}
+
+/** Two-way config reconciliation at Web boot (runs before React renders).
+ *  - If server-config.json exists, pulls server settings (including edits made
+ *    on iOS) into localStorage while keeping Web's own YantrikDB `/api/mcp`.
+ *  - If server has no real providers yet while this browser does, pushes local
+ *    settings up so iOS gets them immediately without losing anything. */
+export async function bootConfigSync(): Promise<void> {
+  if (typeof window === "undefined" || typeof localStorage === "undefined" || typeof fetch !== "function") {
+    return;
+  }
+  try {
+    const res = await fetch("/api/web/sync-config", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      ok?: boolean;
+      exists?: boolean;
+      config?: Partial<ChroniclerConfig>;
+    };
+    const local = loadConfig();
+    const localHasReal = local.providers.some((p) => p.kind !== "mock");
+
+    if (!data.exists || !data.config) {
+      if (localHasReal) {
+        await syncConfigToServer(local);
+      }
+      return;
+    }
+
+    const remote = data.config;
+    const remoteProviders = Array.isArray(remote.providers) ? remote.providers : [];
+    const remoteHasReal = remoteProviders.some((p) => p.kind !== "mock");
+
+    if (!remoteHasReal && localHasReal) {
+      // Server was touched before Web pushed its providers — merge and push up.
+      const merged: ChroniclerConfig = migratePersonas({
+        ...local,
+        ...remote,
+        yantrikdb: local.yantrikdb,
+        providers: local.providers,
+        active_provider_id: local.active_provider_id,
+        extraction_provider_id: local.extraction_provider_id,
+        roles: local.roles,
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      await syncConfigToServer(merged);
+      return;
+    }
+
+    // Server is authoritative: apply remote settings to Web localStorage.
+    const merged: ChroniclerConfig = migratePersonas({
+      ...defaultConfig(),
+      ...local,
+      ...remote,
+      yantrikdb: local.yantrikdb,
+      providers: remoteProviders.length > 0 ? remoteProviders : local.providers,
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  } catch {
+    // No server (Vite dev / offline) — keep localStorage untouched.
   }
 }
 

@@ -32,10 +32,23 @@ export interface ServerConfigStoreOptions {
 export class ServerConfigStore {
   private readonly filePath: string;
   private cached: ChroniclerConfig | null = null;
+  private persistedOnDisk: boolean | null = null;
   private writeLock: Promise<void> = Promise.resolve();
 
   constructor(private readonly opts: ServerConfigStoreOptions) {
     this.filePath = join(opts.dataDir, "server-config.json");
+  }
+
+  /** True once server-config.json has been explicitly written on disk (by Web or iOS). */
+  async exists(): Promise<boolean> {
+    if (this.persistedOnDisk !== null) return this.persistedOnDisk;
+    try {
+      await readFile(this.filePath, "utf8");
+      this.persistedOnDisk = true;
+    } catch {
+      this.persistedOnDisk = false;
+    }
+    return this.persistedOnDisk;
   }
 
   private buildDefaults(): ChroniclerConfig {
@@ -75,9 +88,11 @@ export class ServerConfigStore {
         merged.active_persona_id = merged.active_persona_id ?? "default";
       }
       this.cached = merged;
+      this.persistedOnDisk = true;
       return merged;
     } catch {
       this.cached = defaults;
+      this.persistedOnDisk = false;
       return defaults;
     }
   }
@@ -90,6 +105,7 @@ export class ServerConfigStore {
       await chmod(tmp, 0o600).catch(() => undefined);
       await rename(tmp, this.filePath);
       this.cached = cfg;
+      this.persistedOnDisk = true;
     };
     const next = this.writeLock.then(run, run);
     this.writeLock = next.catch(() => undefined);

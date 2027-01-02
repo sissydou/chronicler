@@ -169,32 +169,63 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
     const url = new URL(req.url ?? "/", "http://x");
     const path = url.pathname;
 
-    // Same-origin bridge so the Web UI can push its browser-stored providers &
-    // personas to server-config.json for the iOS client without re-entering keys.
+    // Same-origin two-way config sync bridge between Web UI and server-config.json.
+    // GET pulls authoritative server settings (including changes made on iOS);
+    // POST pushes Web changes to server-config.json so iOS sees them immediately.
     if (path === "/api/web/sync-config") {
-      if ((req.method ?? "GET") !== "POST") {
-        sendError(res, 405, "METHOD_NOT_ALLOWED", "Use POST.");
-        return true;
-      }
-      if (!isSameOriginBrowserRequest(req) && !isAuthorizedMobileRequest(req, opts.apiToken)) {
+      const m = req.method ?? "GET";
+      // For same-origin browser GET, Origin header may be absent; check Referer or loopback.
+      const isTrustedWeb = (() => {
+        if (isAuthorizedMobileRequest(req, opts.apiToken)) return true;
+        if (isSameOriginBrowserRequest(req)) return true;
+        if (m === "GET" && !req.headers.origin) {
+          const ref = req.headers.referer;
+          const host = req.headers.host;
+          if (ref && host) {
+            try {
+              return new URL(ref).host === host;
+            } catch {
+              return false;
+            }
+          }
+          return isLoopback(req);
+        }
+        return false;
+      })();
+
+      if (!isTrustedWeb) {
         sendError(res, 403, "FORBIDDEN", "Cross-origin config sync refused.");
         return true;
       }
-      try {
-        const incoming = await readJsonBody<Partial<ChroniclerConfig>>(req);
-        // Never overwrite server's YantrikDB connection from the browser's relative "/api/mcp".
-        const { yantrikdb: _ignored, ...safePatch } = incoming;
-        const updated = await configStore.patch(safePatch);
-        const realCount = updated.providers.filter((p) => p.kind !== "mock").length;
-        sendJson(res, 200, {
-          ok: true,
-          provider_count: realCount,
-          active_provider_id: updated.active_provider_id ?? null,
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        sendError(res, 400, "BAD_REQUEST", message);
+
+      if (m === "GET") {
+        const exists = await configStore.exists();
+        const cfg = await configStore.load();
+        const { yantrikdb: _serverYdb, ...webVisible } = cfg;
+        sendJson(res, 200, { ok: true, exists, config: webVisible });
+        return true;
       }
+
+      if (m === "POST") {
+        try {
+          const incoming = await readJsonBody<Partial<ChroniclerConfig>>(req);
+          // Never overwrite server's YantrikDB connection from the browser's relative "/api/mcp".
+          const { yantrikdb: _ignored, ...safePatch } = incoming;
+          const updated = await configStore.patch(safePatch);
+          const realCount = updated.providers.filter((p) => p.kind !== "mock").length;
+          sendJson(res, 200, {
+            ok: true,
+            provider_count: realCount,
+            active_provider_id: updated.active_provider_id ?? null,
+          });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          sendError(res, 400, "BAD_REQUEST", message);
+        }
+        return true;
+      }
+
+      sendError(res, 405, "METHOD_NOT_ALLOWED", "Use GET or POST.");
       return true;
     }
 

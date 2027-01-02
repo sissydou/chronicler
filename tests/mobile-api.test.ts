@@ -319,6 +319,24 @@ async function main(): Promise<void> {
     "web sync never overwrites server-side YantrikDB connection"
   );
 
+  // Two-way: iOS modifies a setting via PUT /api/v1/config -> Web pulls it via GET /api/web/sync-config
+  await api("PUT", "/api/v1/config", {
+    body: { pacing: "lively", enact_traits: true, default_preset_id: "high_heat" },
+  });
+  const webPull = await fetch(`${BASE}/api/web/sync-config`, {
+    headers: { referer: `${BASE}/` },
+  });
+  const webPullJson = (await webPull.json()) as { ok: boolean; exists: boolean; config: any };
+  check(
+    webPull.status === 200 &&
+      webPullJson.exists === true &&
+      webPullJson.config.pacing === "lively" &&
+      webPullJson.config.enact_traits === true &&
+      webPullJson.config.default_preset_id === "high_heat" &&
+      webPullJson.config.providers[0].api_key === "sk-secret-9876",
+    "GET /api/web/sync-config pulls iOS setting edits back into Web"
+  );
+
   console.log("--- character import (JSON & PNG multipart) ---");
   const jsonCard = {
     spec: "chara_card_v2",

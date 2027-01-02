@@ -114,18 +114,23 @@ struct ServerConfig: Codable, Sendable {
     var pacing: String?
     var consequences: Bool?
     var storySummary: Bool?
+    var enactTraits: Bool?
+    var proactiveMode: String?
+    var proactiveIdleSeconds: Int?
     var defaultPresetId: String?
     var defaultIntensityId: String?
 
     enum CodingKeys: String, CodingKey {
-        case providers, pacing
+        case providers, pacing, consequences
         case activeProviderId = "active_provider_id"
         case extractionProviderId = "extraction_provider_id"
         case userPersonas = "user_personas"
         case activePersonaId = "active_persona_id"
         case sceneTracking = "scene_tracking"
-        case consequences
         case storySummary = "story_summary"
+        case enactTraits = "enact_traits"
+        case proactiveMode = "proactive_mode"
+        case proactiveIdleSeconds = "proactive_idle_seconds"
         case defaultPresetId = "default_preset_id"
         case defaultIntensityId = "default_intensity_id"
     }

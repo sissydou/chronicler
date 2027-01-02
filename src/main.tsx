@@ -5,6 +5,7 @@ import App from "./App";
 import { LoadingScreen } from "./components/ui/Loading";
 import { initTheme } from "./lib/ui/theme";
 import { bootSync } from "./lib/storage/sync";
+import { bootConfigSync } from "./lib/config";
 import { I18nProvider, useI18n } from "./lib/i18n";
 
 // Expose React + jsx-runtime to out-of-tree Grimoire plugins.
@@ -31,7 +32,7 @@ void (async () => {
       <LoadingScreen title={<Opening />} />
     </I18nProvider>,
   );
-  await bootSync({ timeoutMs: 4000 });
+  await Promise.all([bootSync({ timeoutMs: 4000 }), bootConfigSync()]);
   root.render(
     <React.StrictMode>
       <I18nProvider>

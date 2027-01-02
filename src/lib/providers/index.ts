@@ -230,6 +230,14 @@ export function geminiParts(m: ChatMessage): unknown[] {
 // (same-origin proxy). In Node (tests, drivers) we need an absolute URL —
 // read it from CHRONICLER_PROXY_URL env var.
 
+let directFetchEnabled = false;
+
+/** When running inside the Node backend (Mobile API), call upstream LLM
+ *  providers directly instead of looping back through /api/llm. */
+export function setDirectProxyFetch(enabled: boolean): void {
+  directFetchEnabled = enabled;
+}
+
 function resolveProxyEndpoint(): string {
   const g = globalThis as unknown as {
     process?: { env?: Record<string, string | undefined> };
@@ -238,8 +246,6 @@ function resolveProxyEndpoint(): string {
   if (fromEnv) return fromEnv;
   return "/api/llm";
 }
-
-const PROXY_ENDPOINT = resolveProxyEndpoint();
 
 export interface ProxyFetchOpts {
   target_url: string;
@@ -250,11 +256,20 @@ export interface ProxyFetchOpts {
 }
 
 export async function proxyFetch(opts: ProxyFetchOpts): Promise<Response> {
+  const endpoint = resolveProxyEndpoint();
+  if (directFetchEnabled || endpoint === "direct") {
+    return fetch(opts.target_url, {
+      signal: opts.signal,
+      method: opts.method ?? "POST",
+      headers: opts.headers ?? {},
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    });
+  }
   // The two timeouts are sent only when the user changed them (Settings → Advanced → Timeouts);
   // otherwise the server applies its own setting (CHRONICLER_LLM_TIMEOUT_MS / _IDLE_MS).
   const firstByte = limitOverride("proxy.first_byte_s");
   const idle = limitOverride("proxy.idle_s");
-  return fetch(PROXY_ENDPOINT, {
+  return fetch(endpoint, {
     signal: opts.signal,
     method: "POST",
     headers: { "content-type": "application/json" },

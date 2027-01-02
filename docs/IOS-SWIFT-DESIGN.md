@@ -438,25 +438,32 @@ enum StreamEvent {
 
 ---
 
-## 6. 分阶段实施路线图
+## 6. 分阶段实施路线图与当前进度
 
-### Phase 1：后端 Headless API MVP（预计 2~3 天）
-- [ ] 新增 `server/mobile/config-store.ts`（管理服务端 Provider / API Key / Persona）
-- [ ] 新增 `server/mobile/router.ts` 与 Bearer Token 鉴权中间件
-- [ ] 打通 `health`、`config`、`characters`、`sessions`、`turns`、`attachments` 接口
-- [ ] 实现核心 `POST /api/v1/sessions/:id/messages`（复用 `Orchestrator` + `YantrikDB` + SSE 流式输出 + `abort`）
-- [ ] 编写自动化集成测试（用 `tsx` 模拟 iOS 客户端验证发消息、流式输出、记忆写入、Web 同步互通）
+> **当前进度（2027-01-01）**：
+> - ✅ **Phase 1（后端 `/api/v1/*` Headless API）已完成并验证通过**（`npm run build`、`tests/mobile-api.test.ts` 26 项断言、`tests/server-store.test.ts` 全部通过）。
+> - 🔄 **环境准备中**：已在内置 SSD 新建 APFS 宗卷 `XcodeDev`（`disk3s7`），正在下载 **macOS Tahoe 26.7.5** 完整安装器（见 [`MACOS-APFS-DUALBOOT.md`](./MACOS-APFS-DUALBOOT.md)）。
+> - ⏭️ **下一步**：装好 `XcodeDev`（macOS 26.7.5 + Xcode 27）后，在新系统中 `git clone` 本仓库，直接开始 **Phase 2（SwiftUI 原生工程搭建与 iOS 27.0 真机联调）**。
 
-### Phase 2：SwiftUI 客户端 MVP（预计 3~5 天）
-- [ ] 创建 `ios/ChroniclerApp` Xcode 工程（Deployment Target iOS 18.0）
+### Phase 1：后端 Headless API MVP（✅ 已完成）
+- [x] `src/lib/providers/index.ts` 新增 `setDirectProxyFetch`，支持 Node 后端直连上游 LLM
+- [x] 新增 `server/mobile/config-store.ts`（独立 `<dataDir>/server-config.json` 0600 权限，API Key 脱敏与留空保留）
+- [x] 新增 `server/mobile/kv-adapter.ts` 与 `server/mobile/sse.ts`（复用原 Web KV 键名与乐观锁，SSE 15s 心跳与断连保护）
+- [x] 新增 `server/mobile/chat-runner.ts` 与 `server/mobile/router.ts`（Bearer Token 鉴权、JSON/PNG 角色卡导入、`health`/`config`/`characters`/`sessions`/`turns`/`attachments`、`POST /messages` SSE 流式与 `send`/`regenerate`/`continue`/`abort`、锁屏断连后台续写）
+- [x] 新增 `scripts/build-server.mjs` 并接入 `server/index.mjs`、`package.json`、`Dockerfile`
+- [x] 新增端到端集成测试 `tests/mobile-api.test.ts`（26 项断言全绿）
+
+### Phase 2：SwiftUI 客户端 MVP（待在 macOS 26.7.5 + Xcode 27 中开工）
+- [ ] 在 `XcodeDev` 新系统克隆仓库并启动后端（`CHRONICLER_API_TOKEN=... npm run dev:server`）
+- [ ] 创建 `ios/ChroniclerApp` Xcode 27 工程（Deployment Target iOS 18.0）
 - [ ] 实现 `APIClient`、`SSEClient`、`KeychainStore`
 - [ ] 实现 `ServerSetupView`、`LibraryView`、`SessionListView`
 - [ ] 实现 `ChatView` + `ChatViewModel`（流式打字机、停止生成、重说/Swipe 切换、编辑/删除、前台恢复）
-- [ ] 在 iOS 26.2 模拟器完成全链路联调
+- [ ] 在 iOS 27.0 真机 / 模拟器完成全链路联调
 
 ### Phase 3：酒馆进阶体验与真机打磨（按需迭代）
 - [ ] 相册/文件导入 PNG v2/v3 角色卡
 - [ ] 聊天发图（压缩上传 + Vision 描述）
 - [ ] 思考块折叠、Markdown 富文本排版升级（`swift-markdown-ui`）
 - [ ] 记忆检查器 / 场景状态板 / 编年史原生页面
-- [ ] Tailscale 远程连回家 + 安装到 iOS 27.0 真机日常使用
+- [ ] Tailscale 远程连回家 + iOS 27.0 真机日常使用

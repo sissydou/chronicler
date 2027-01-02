@@ -18,10 +18,10 @@
 // browser) and side-steps CORS on any provider we want to reach.
 
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { join, normalize, extname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Storage, handleStorageRequest } from "./storage.mjs";
 import {
   initGrimoirePluginServer,
@@ -42,6 +42,34 @@ await storage.init();
 const DIST_DIR = process.env.CHRONICLER_DIST
   ? normalize(process.env.CHRONICLER_DIST)
   : normalize(join(__dirname, "..", "dist"));
+const MOBILE_BUNDLE = normalize(join(__dirname, "..", "dist-server", "mobile-api.mjs"));
+
+let mobileHandlerPromise = null;
+function getMobileHandler() {
+  if (!mobileHandlerPromise) {
+    mobileHandlerPromise = (async () => {
+      if (!existsSync(MOBILE_BUNDLE)) {
+        const { buildMobileServer } = await import("../scripts/build-server.mjs");
+        await buildMobileServer();
+      }
+      const mod = await import(pathToFileURL(MOBILE_BUNDLE).href);
+      const { handle } = mod.createMobileApiHandler({
+        storage,
+        appVersion: APP_VERSION,
+        yantrikdbUrl: YANTRIKDB_URL,
+        yantrikdbToken: YANTRIKDB_TOKEN,
+        apiToken: process.env.CHRONICLER_API_TOKEN,
+        yantrikdbMode:
+          process.env.CHRONICLER_YANTRIKDB_MODE === "memory" ? "memory" : undefined,
+      });
+      return handle;
+    })().catch((err) => {
+      mobileHandlerPromise = null;
+      throw err;
+    });
+  }
+  return mobileHandlerPromise;
+}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -340,6 +368,10 @@ async function serveStatic(req, res) {
 
 const server = createServer(async (req, res) => {
   try {
+    if (req.url.startsWith("/api/v1/")) {
+      const handleMobile = await getMobileHandler();
+      if (await handleMobile(req, res)) return;
+    }
     if (req.url.startsWith("/api/mcp")) return await proxyMcp(req, res);
     if (await handleStorageRequest(storage, req, res)) return;
     if (req.url === "/api/llm") return await proxyLlm(req, res);

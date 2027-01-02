@@ -368,7 +368,7 @@ async function serveStatic(req, res) {
 
 const server = createServer(async (req, res) => {
   try {
-    if (req.url.startsWith("/api/v1/")) {
+    if (req.url.startsWith("/api/v1/") || req.url === "/api/web/sync-config") {
       const handleMobile = await getMobileHandler();
       if (await handleMobile(req, res)) return;
     }

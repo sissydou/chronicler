@@ -118,13 +118,24 @@ export interface ChroniclerConfig {
 
 const STORAGE_KEY = "chronicler.config.v1";
 
+let initialServerSyncScheduled = false;
+
 export function loadConfig(): ChroniclerConfig {
   if (typeof localStorage === "undefined") return defaultConfig();
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return defaultConfig();
   try {
     const parsed = JSON.parse(raw) as ChroniclerConfig;
-    return migratePersonas({ ...defaultConfig(), ...parsed });
+    const cfg = migratePersonas({ ...defaultConfig(), ...parsed });
+    // Mirror existing browser providers to the local server once on boot so
+    // the native iOS client automatically inherits Web-configured models.
+    if (!initialServerSyncScheduled && typeof window !== "undefined") {
+      initialServerSyncScheduled = true;
+      if (cfg.providers.some((p) => p.kind !== "mock")) {
+        void syncConfigToServer(cfg);
+      }
+    }
+    return cfg;
   } catch {
     return defaultConfig();
   }
@@ -169,9 +180,31 @@ export function activePersona(cfg: ChroniclerConfig): UserPersona {
   return { id: "default", name: "You" };
 }
 
+export async function syncConfigToServer(
+  cfg: ChroniclerConfig
+): Promise<{ ok: boolean; provider_count?: number }> {
+  if (typeof window === "undefined" || typeof fetch !== "function") {
+    return { ok: false };
+  }
+  try {
+    const { yantrikdb: _ignored, ...payload } = cfg;
+    const res = await fetch("/api/web/sync-config", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as { ok?: boolean; provider_count?: number };
+    return { ok: Boolean(data.ok), provider_count: data.provider_count };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export function saveConfig(cfg: ChroniclerConfig): void {
   if (typeof localStorage === "undefined") return;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  void syncConfigToServer(cfg);
 }
 
 export function defaultConfig(): ChroniclerConfig {

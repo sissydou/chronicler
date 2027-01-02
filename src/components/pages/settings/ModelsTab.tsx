@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { providerForRole, type ChroniclerConfig, type ProviderConfigEntry } from "../../../lib/config";
+import { providerForRole, syncConfigToServer, type ChroniclerConfig, type ProviderConfigEntry } from "../../../lib/config";
 import { useI18n } from "../../../lib/i18n";
 import { limitFrom } from "../../../lib/limits";
 import { bigSharedModel, reportedSize, smallHelper } from "../../../lib/providers/big-model";
@@ -38,6 +38,15 @@ export function ModelsTab({ cfg, set }: TabProps) {
   const seer = cfg.roles?.vision ? eyes : undefined;
   const [open, setOpen] = useState<string | null>(null);
   const [looked, setLooked] = useState<string | null>(null);
+  const [mobileSyncMsg, setMobileSyncMsg] = useState<string | null>(null);
+
+  const pushToMobileServer = async () => {
+    setMobileSyncMsg("正在同步到服务端…");
+    const r = await syncConfigToServer(cfg);
+    setMobileSyncMsg(
+      r.ok ? `已同步 ${r.provider_count ?? real.length} 个模型配置到服务端 / iOS` : "同步失败（请确认后端服务在线）"
+    );
+  };
 
   const change = (id: string, o: Partial<ProviderConfigEntry>) => set({ providers: cfg.providers.map((p) => (p.id === id ? { ...p, ...o } : p)) });
   const where = (p: ProviderConfigEntry) => (isPrivateAddress(addressOf(p)) ? t("set.staysHome") : t("set.goesTo", { host: hostOf(addressOf(p)) || p.label }));
@@ -85,6 +94,14 @@ export function ModelsTab({ cfg, set }: TabProps) {
         <p className="c-note" role="status">
           {t(real.length ? "set.pickVoice" : "set.noModel")}
         </p>
+      )}
+      {real.length > 0 && (
+        <div className="c-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+          <span className="c-hint">{mobileSyncMsg ?? "模型配置会自动同步给 iOS 客户端"}</span>
+          <button type="button" className="c-link" onClick={() => void pushToMobileServer()}>
+            立即同步到 iOS / 服务端
+          </button>
+        </div>
       )}
       <div className="t-jobs">
         <Job color="#ffcb45" name={t("set.talk")} what={t("set.talkB")} note={talking ? where(talking) : t("set.addFirst")}>

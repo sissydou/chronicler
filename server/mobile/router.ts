@@ -139,6 +139,17 @@ function sniffImageMime(buf: Buffer): string | null {
   return null;
 }
 
+function isSameOriginBrowserRequest(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export function createMobileApiHandler(opts: MobileApiOptions): {
   handle: MobileHandler;
   configStore: ServerConfigStore;
@@ -157,6 +168,36 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
   const handle: MobileHandler = async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     const path = url.pathname;
+
+    // Same-origin bridge so the Web UI can push its browser-stored providers &
+    // personas to server-config.json for the iOS client without re-entering keys.
+    if (path === "/api/web/sync-config") {
+      if ((req.method ?? "GET") !== "POST") {
+        sendError(res, 405, "METHOD_NOT_ALLOWED", "Use POST.");
+        return true;
+      }
+      if (!isSameOriginBrowserRequest(req) && !isAuthorizedMobileRequest(req, opts.apiToken)) {
+        sendError(res, 403, "FORBIDDEN", "Cross-origin config sync refused.");
+        return true;
+      }
+      try {
+        const incoming = await readJsonBody<Partial<ChroniclerConfig>>(req);
+        // Never overwrite server's YantrikDB connection from the browser's relative "/api/mcp".
+        const { yantrikdb: _ignored, ...safePatch } = incoming;
+        const updated = await configStore.patch(safePatch);
+        const realCount = updated.providers.filter((p) => p.kind !== "mock").length;
+        sendJson(res, 200, {
+          ok: true,
+          provider_count: realCount,
+          active_provider_id: updated.active_provider_id ?? null,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        sendError(res, 400, "BAD_REQUEST", message);
+      }
+      return true;
+    }
+
     if (!path.startsWith("/api/v1/")) return false;
 
     const method = req.method ?? "GET";

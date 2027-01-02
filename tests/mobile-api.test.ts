@@ -281,6 +281,44 @@ async function main(): Promise<void> {
   const manifest = await api("GET", "/api/store/manifest", { token: null });
   check(!Object.keys(manifest.data.keys).some((k) => k.includes("config")), "server config never leaks into /api/store/manifest");
 
+  // Same-origin Web config sync bridge
+  const foreignSync = await fetch(`${BASE}/api/web/sync-config`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://evil.example" },
+    body: JSON.stringify({ active_provider_id: "hijack" }),
+  });
+  check(foreignSync.status === 403, "POST /api/web/sync-config refuses foreign Origin");
+
+  const sameOriginSync = await fetch(`${BASE}/api/web/sync-config`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: BASE },
+    body: JSON.stringify({
+      yantrikdb: { kind: "mcp", mcp: { kind: "streamable-http", url: "/api/mcp" } },
+      active_provider_id: "local-mock",
+      providers: [
+        {
+          id: "local-mock",
+          kind: "openai-compat",
+          label: "Mock Tavern LLM",
+          base_url: `http://127.0.0.1:${MOCK_LLM_PORT}/v1`,
+          api_key: "sk-secret-9876",
+          model: "tavern-test-1",
+          temperature: 0.85,
+        },
+      ],
+    }),
+  });
+  const sameOriginJson = (await sameOriginSync.json()) as { ok: boolean; provider_count: number };
+  check(
+    sameOriginSync.status === 200 && sameOriginJson.ok && sameOriginJson.provider_count === 1,
+    "POST /api/web/sync-config syncs Web providers to server-config.json"
+  );
+  const healthAfterSync = await api("GET", "/api/v1/health");
+  check(
+    healthAfterSync.data.yantrikdb.mode === "memory",
+    "web sync never overwrites server-side YantrikDB connection"
+  );
+
   console.log("--- character import (JSON & PNG multipart) ---");
   const jsonCard = {
     spec: "chara_card_v2",

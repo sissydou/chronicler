@@ -57,6 +57,9 @@ services:
       CHRONICLER_BIND: "0.0.0.0"
       CHRONICLER_YANTRIKDB_URL: "http://yantrikdb:8420/mcp"
       CHRONICLER_YANTRIKDB_TOKEN: "${YANTRIKDB_API_KEY:-}"
+      # Optional Bearer token for the native iOS client (/api/v1/*).
+      # Recommended whenever running inside Docker (bridge requests are not 127.0.0.1).
+      CHRONICLER_API_TOKEN: "${CHRONICLER_API_TOKEN:-}"
       # Out-of-tree Grimoire plugins directory. Drop a plugin folder
       # (containing grimoire.json + index.ts) into the host path on
       # the left and it gets picked up automatically with hot reload.

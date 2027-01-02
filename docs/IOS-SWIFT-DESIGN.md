@@ -442,8 +442,9 @@ enum StreamEvent {
 
 > **当前进度（2027-01-01）**：
 > - ✅ **Phase 1（后端 `/api/v1/*` Headless API）已完成并验证通过**（`npm run build`、`tests/mobile-api.test.ts` 26 项断言、`tests/server-store.test.ts` 全部通过）。
-> - 🔄 **环境准备中**：已在内置 SSD 新建 APFS 宗卷 `XcodeDev`（`disk3s7`），正在下载 **macOS Tahoe 26.7.5** 完整安装器（见 [`MACOS-APFS-DUALBOOT.md`](./MACOS-APFS-DUALBOOT.md)）。
-> - ⏭️ **下一步**：装好 `XcodeDev`（macOS 26.7.5 + Xcode 27）后，在新系统中 `git clone` 本仓库，直接开始 **Phase 2（SwiftUI 原生工程搭建与 iOS 27.0 真机联调）**。
+> - ✅ **环境升级已完成**：已原地升级至 **macOS Tahoe 26.7.5 (`25G450`)**，正在安装 **Xcode 27.3**。
+> - ✅ **Phase 2（SwiftUI 原生客户端 MVP）已完成编码并通过 Swift 6 严格类型检查（0 error / 0 warning）**，位于 `ios/ChroniclerApp/ChroniclerApp.xcodeproj`。
+> - ⏭️ **下一步**：装完 Xcode 27.3 后直接双击打开 `ios/ChroniclerApp/ChroniclerApp.xcodeproj`，选签名团队并点 Run 装到 **iOS 27.0 真机**完成端到端联调！
 
 ### Phase 1：后端 Headless API MVP（✅ 已完成）
 - [x] `src/lib/providers/index.ts` 新增 `setDirectProxyFetch`，支持 Node 后端直连上游 LLM
@@ -453,13 +454,13 @@ enum StreamEvent {
 - [x] 新增 `scripts/build-server.mjs` 并接入 `server/index.mjs`、`package.json`、`Dockerfile`
 - [x] 新增端到端集成测试 `tests/mobile-api.test.ts`（26 项断言全绿）
 
-### Phase 2：SwiftUI 客户端 MVP（待在 macOS 26.7.5 + Xcode 27 中开工）
-- [ ] 在 `XcodeDev` 新系统克隆仓库并启动后端（`CHRONICLER_API_TOKEN=... npm run dev:server`）
-- [ ] 创建 `ios/ChroniclerApp` Xcode 27 工程（Deployment Target iOS 18.0）
-- [ ] 实现 `APIClient`、`SSEClient`、`KeychainStore`
-- [ ] 实现 `ServerSetupView`、`LibraryView`、`SessionListView`
-- [ ] 实现 `ChatView` + `ChatViewModel`（流式打字机、停止生成、重说/Swipe 切换、编辑/删除、前台恢复）
-- [ ] 在 iOS 27.0 真机 / 模拟器完成全链路联调
+### Phase 2：SwiftUI 客户端 MVP（✅ 编码与 Swift 6 编译校验已完成，待 Xcode 27.3 真机联调）
+- [x] 创建 `ios/ChroniclerApp/ChroniclerApp.xcodeproj`（Deployment Target iOS 18.0，Swift 6.0）
+- [x] 实现 `APIClient`、`SSEClient`、`KeychainStore`、`AuthenticatedImage`
+- [x] 实现 `ServerSetupView`、`LibraryView`（含 PNG/JSON 角色卡导入）、`SessionListView`
+- [x] 实现 `ChatView` + `ChatViewModel`（流式打字机节流、思考块折叠、停止生成、重说/Swipe 切换、续写、编辑/回溯删除、发图、场景设置、前台恢复）
+- [x] 实现 `SettingsView`（服务端状态、模型供应商管理、Persona、记忆/叙事开关）
+- [ ] 在 Xcode 27.3 中打开并运行到 iOS 27.0 真机完成全链路联调
 
 ### Phase 3：酒馆进阶体验与真机打磨（按需迭代）
 - [ ] 相册/文件导入 PNG v2/v3 角色卡

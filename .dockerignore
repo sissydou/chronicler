@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-server
+ios
 .yantrikdb
 ~/.chronicler
 .env
@@ -9,6 +11,7 @@ dist
 docs
 tests
 scripts
+!scripts/build-server.mjs
 *.md
 !README.md
 data

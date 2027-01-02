@@ -43,12 +43,16 @@ const DIST_DIR = process.env.CHRONICLER_DIST
   ? normalize(process.env.CHRONICLER_DIST)
   : normalize(join(__dirname, "..", "dist"));
 const MOBILE_BUNDLE = normalize(join(__dirname, "..", "dist-server", "mobile-api.mjs"));
+const MOBILE_SOURCE = normalize(join(__dirname, "..", "src", "lib", "config.ts"));
 
 let mobileHandlerPromise = null;
 function getMobileHandler() {
   if (!mobileHandlerPromise) {
     mobileHandlerPromise = (async () => {
-      if (!existsSync(MOBILE_BUNDLE)) {
+      // Where the source is at hand, build from it every time: a bundle left over
+      // from before an update would keep running the old code. The Docker image has
+      // only the bundle.
+      if (!existsSync(MOBILE_BUNDLE) || existsSync(MOBILE_SOURCE)) {
         const { buildMobileServer } = await import("../scripts/build-server.mjs");
         await buildMobileServer();
       }

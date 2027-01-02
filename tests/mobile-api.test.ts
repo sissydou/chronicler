@@ -337,6 +337,20 @@ async function main(): Promise<void> {
     "GET /api/web/sync-config pulls iOS setting edits back into Web"
   );
 
+  // The running server has to be built from this source, not from an older bundle
+  // (the rest about keys is in sync-keys.test.ts).
+  const fromLan = await new Promise<string>((resolve, reject) => {
+    const host = `192.168.1.9:${PORT}`;
+    http
+      .get(`${BASE}/api/web/sync-config`, { headers: { host, referer: `http://${host}/` } }, (res) => {
+        let text = "";
+        res.on("data", (d) => (text += d));
+        res.on("end", () => resolve(text));
+      })
+      .on("error", reject);
+  });
+  check(fromLan.includes("local-mock") && !fromLan.includes("sk-secret-9876"), "another device gets the settings without the key");
+
   console.log("--- character import (JSON & PNG multipart) ---");
   const jsonCard = {
     spec: "chara_card_v2",

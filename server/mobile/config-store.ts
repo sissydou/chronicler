@@ -9,6 +9,8 @@ import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   defaultConfig,
+  withKnownKeys,
+  withoutKeys,
   type ChroniclerConfig,
   type ProviderConfigEntry,
 } from "../../src/lib/config";
@@ -114,26 +116,18 @@ export class ServerConfigStore {
   }
 
   /** Merge a partial update from PUT /api/v1/config.
-   *  Preserves existing api_key on providers when omitted or blank so clients
-   *  never need to re-send secrets to tweak temperature or model. */
-  async patch(patch: Partial<ChroniclerConfig>): Promise<ChroniclerConfig> {
+   *  Preserves existing API keys when omitted so clients never need to re-send
+   *  secrets to tweak temperature or model. From a client that isn't `trusted`,
+   *  a provider that moves to another address loses its key: otherwise moving it
+   *  to one's own server would be a way to collect the key. */
+  async patch(patch: Partial<ChroniclerConfig>, { trusted = true } = {}): Promise<ChroniclerConfig> {
     const cur = await this.load();
-    const prevById = new Map(cur.providers.map((p) => [p.id, p]));
-    let nextProviders = cur.providers;
-    if (Array.isArray(patch.providers)) {
-      nextProviders = patch.providers.map((entry) => {
-        const existing = prevById.get(entry.id);
-        const incomingKey = typeof entry.api_key === "string" ? entry.api_key.trim() : "";
-        return {
-          ...entry,
-          api_key: incomingKey.length > 0 ? incomingKey : existing?.api_key ?? "",
-        };
-      });
-    }
+    const filled = withKnownKeys({ ...patch, providers: Array.isArray(patch.providers) ? patch.providers : undefined }, cur, trusted);
     const next: ChroniclerConfig = {
       ...cur,
-      ...patch,
-      providers: nextProviders,
+      ...filled,
+      // What a client was told about a key is not a setting.
+      providers: filled.providers?.map(({ has_api_key: _has, api_key_last4: _last4, ...p }: ProviderConfigEntry & Partial<RedactedProviderEntry>) => p) ?? cur.providers,
     };
     // Ensure yantrikdb stays valid
     if (!next.yantrikdb || (next.yantrikdb.kind !== "mcp" && next.yantrikdb.kind !== "memory")) {
@@ -145,7 +139,7 @@ export class ServerConfigStore {
 
 export function redactConfig(cfg: ChroniclerConfig): RedactedConfig {
   return {
-    ...cfg,
+    ...withoutKeys(cfg),
     providers: cfg.providers.map(({ api_key, ...rest }) => {
       const trimmed = (api_key ?? "").trim();
       return {

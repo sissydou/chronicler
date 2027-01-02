@@ -3,7 +3,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { activeProvider, type ChroniclerConfig } from "../../src/lib/config";
+import { activeProvider, withoutKeys, type ChroniclerConfig } from "../../src/lib/config";
 import { metaFromScene } from "../../src/lib/session/store";
 import { MobileChatRunner, type SendMessageInput } from "./chat-runner";
 import { redactConfig, ServerConfigStore } from "./config-store";
@@ -17,6 +17,24 @@ const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 function isLoopback(req: IncomingMessage): boolean {
   const addr = req.socket?.remoteAddress ?? "";
   return addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1";
+}
+
+const isLocalName = (url: string): boolean => {
+  try {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+
+/** Made on this computer, and not on behalf of someone else. The address alone
+ *  doesn't say so: any website open in a browser here can send requests to
+ *  127.0.0.1 (Origin), or point its own name at it (Host), and a proxy running
+ *  here passes on everyone's. */
+function isFromThisComputer(req: IncomingMessage): boolean {
+  const { host, origin } = req.headers;
+  if (!isLoopback(req) || req.headers["x-forwarded-for"] || req.headers.forwarded) return false;
+  return isLocalName(`http://${host}`) && (origin === undefined || isLocalName(origin));
 }
 
 function extractBearer(req: IncomingMessage): string | null {
@@ -34,13 +52,13 @@ function tokensEqual(a: string, b: string): boolean {
 }
 
 /** Check whether a request carries a valid mobile Bearer token.
- *  When no token is configured, only loopback clients are permitted. */
+ *  When no token is configured, only this computer is permitted. */
 export function isAuthorizedMobileRequest(
   req: IncomingMessage,
   configuredToken?: string
 ): boolean {
   const token = (configuredToken ?? process.env.CHRONICLER_API_TOKEN ?? "").trim();
-  if (!token) return isLoopback(req);
+  if (!token) return isFromThisComputer(req);
   const supplied = extractBearer(req);
   if (!supplied) return false;
   return tokensEqual(supplied, token);
@@ -139,12 +157,13 @@ function sniffImageMime(buf: Buffer): string | null {
   return null;
 }
 
-function isSameOriginBrowserRequest(req: IncomingMessage): boolean {
-  const origin = req.headers.origin;
-  const host = req.headers.host;
-  if (!origin || !host) return false;
+/** Looks like our own page asking. Browsers don't let other websites fake this,
+ *  but any other program can, so it must not be enough to get an API key. */
+function isOwnPage(req: IncomingMessage): boolean {
+  // A page's own GET may come without an Origin.
+  const from = req.headers.origin ?? (req.method === "GET" ? req.headers.referer : undefined);
   try {
-    return new URL(origin).host === host;
+    return !!from && new URL(from).host === req.headers.host;
   } catch {
     return false;
   }
@@ -174,26 +193,9 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
     // POST pushes Web changes to server-config.json so iOS sees them immediately.
     if (path === "/api/web/sync-config") {
       const m = req.method ?? "GET";
-      // For same-origin browser GET, Origin header may be absent; check Referer or loopback.
-      const isTrustedWeb = (() => {
-        if (isAuthorizedMobileRequest(req, opts.apiToken)) return true;
-        if (isSameOriginBrowserRequest(req)) return true;
-        if (m === "GET" && !req.headers.origin) {
-          const ref = req.headers.referer;
-          const host = req.headers.host;
-          if (ref && host) {
-            try {
-              return new URL(ref).host === host;
-            } catch {
-              return false;
-            }
-          }
-          return isLoopback(req);
-        }
-        return false;
-      })();
+      const trusted = isAuthorizedMobileRequest(req, opts.apiToken) || isFromThisComputer(req);
 
-      if (!isTrustedWeb) {
+      if (!trusted && !isOwnPage(req)) {
         sendError(res, 403, "FORBIDDEN", "Cross-origin config sync refused.");
         return true;
       }
@@ -202,7 +204,7 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
         const exists = await configStore.exists();
         const cfg = await configStore.load();
         const { yantrikdb: _serverYdb, ...webVisible } = cfg;
-        sendJson(res, 200, { ok: true, exists, config: webVisible });
+        sendJson(res, 200, { ok: true, exists, config: trusted ? webVisible : withoutKeys(webVisible) });
         return true;
       }
 
@@ -211,7 +213,7 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
           const incoming = await readJsonBody<Partial<ChroniclerConfig>>(req);
           // Never overwrite server's YantrikDB connection from the browser's relative "/api/mcp".
           const { yantrikdb: _ignored, ...safePatch } = incoming;
-          const updated = await configStore.patch(safePatch);
+          const updated = await configStore.patch(safePatch, { trusted });
           const realCount = updated.providers.filter((p) => p.kind !== "mock").length;
           sendJson(res, 200, {
             ok: true,

@@ -130,9 +130,39 @@ export function loadConfig(): ChroniclerConfig {
   }
 }
 
+/** The same settings without any API key. */
+export function withoutKeys<T extends Partial<ChroniclerConfig>>(cfg: T): T {
+  return {
+    ...cfg,
+    ...(cfg.providers && { providers: cfg.providers.map((p) => ({ ...p, api_key: "" })) }),
+    ...(cfg.images?.backend && { images: { ...cfg.images, backend: { ...cfg.images.backend, api_key: undefined } } }),
+  };
+}
+
+type Keyed = { kind: string; base_url?: string; api_key?: string };
+const address = (x: Keyed) => `${x.kind} ${(x.base_url ?? "").trim().replace(/\/+$/, "")}`;
+
+/** Fills in the API keys that `cfg` came without from the ones we `have`. A key
+ *  was given for one address, so it stays behind when the address is another
+ *  one, unless whoever moved it is trusted (`anyAddress`). */
+export function withKnownKeys<T extends Partial<ChroniclerConfig>>(cfg: T, have: Partial<ChroniclerConfig>, anyAddress = false): T {
+  const known = (to: Keyed, from?: Keyed) => (from && (anyAddress || address(to) === address(from)) ? from.api_key : undefined);
+  const backend = cfg.images?.backend;
+  return {
+    ...cfg,
+    ...(cfg.providers && {
+      providers: cfg.providers.map((p) => ({ ...p, api_key: p.api_key?.trim() || (known(p, have.providers?.find((h) => h.id === p.id)) ?? "") })),
+    }),
+    // An empty image key was cleared on purpose; only a missing one is filled in.
+    ...(backend && { images: { ...cfg.images, backend: { ...backend, api_key: backend.api_key ?? known(backend, have.images?.backend) } } }),
+  };
+}
+
 /** Two-way config reconciliation at Web boot (runs before React renders).
  *  - If server-config.json exists, pulls server settings (including edits made
  *    on iOS) into localStorage while keeping Web's own YantrikDB `/api/mcp`.
+ *    The server leaves API keys out unless it trusts the request; then this
+ *    browser's own keys stay.
  *  - If server has no real providers yet while this browser does, pushes local
  *    settings up so iOS gets them immediately without losing anything. */
 export async function bootConfigSync(): Promise<void> {
@@ -157,7 +187,7 @@ export async function bootConfigSync(): Promise<void> {
       return;
     }
 
-    const remote = data.config;
+    const remote = withKnownKeys(data.config, local);
     const remoteProviders = Array.isArray(remote.providers) ? remote.providers : [];
     const remoteHasReal = remoteProviders.some((p) => p.kind !== "mock");
 

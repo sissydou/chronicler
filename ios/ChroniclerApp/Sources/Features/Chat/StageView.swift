@@ -9,12 +9,14 @@ struct StageView: View {
     var top: CGFloat = 0.08
     var center: CGFloat = 0.5
     var poster: CGFloat = 0.46
+    /// Only the place, with nobody in it.
+    var isEmpty = false
     @Environment(Prefs.self) private var prefs
 
     var body: some View {
         ZStack {
             back
-            if let card {
+            if let card, !isEmpty {
                 Standing(card: card, mood: prefs.faces ? mood : .calm, height: height, top: top, center: center, poster: poster, signOnly: prefs.stand == "sign")
                     .id(card.id)
                     .transition(.opacity)

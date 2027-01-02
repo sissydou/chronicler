@@ -35,7 +35,8 @@ struct NovelView: View {
                 VStack(spacing: 0) {
                     hud
                     Spacer(minLength: 0)
-                    talk(now)
+                    // All the room there is goes to the words before the gap above them.
+                    talk(now).layoutPriority(1)
                 }
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
@@ -128,10 +129,14 @@ struct NovelView: View {
             UnansweredBox(chat: chat)
         } else if now.isMine {
             VStack(alignment: .trailing, spacing: 12) {
+                if offered.isEmpty, !now.scene.lines.isEmpty, let last = chat.lastReply {
+                    LastWords(name: chat.name(of: last), text: last.content).id(last.id)
+                }
                 Picks(lines: offered) { chat.say($0) }
                 TalkBox(name: "你", color: .white) {
                     ComposerView(chat: chat, again: now.scene.lines.isEmpty ? nil : { go(0, in: now) })
                 }
+                .layoutPriority(1)
             }
         } else {
             LineBox(chat: chat, now: now, remember: { drawer = .memory }, go: { go($0, in: now) })
@@ -141,6 +146,32 @@ struct NovelView: View {
     private var offered: [String] {
         if !chat.ideas.isEmpty { return chat.ideas }
         return chat.turns.isEmpty ? Directive.openers : []
+    }
+}
+
+/// The newest reply, to have in sight while answering it. A long one scrolls.
+private struct LastWords: View {
+    let name: String
+    let text: String
+    @State private var tall: CGFloat = 120
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name)
+                .font(.text(13, .black))
+                .foregroundStyle(Tint.muted)
+            ScrollView {
+                Spoken(text: text, size: 16, action: Tint.muted)
+                    .foregroundStyle(Tint.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
+            }
+            .defaultScrollAnchor(.bottom)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: min(tall, 120))
+        }
+        .padding(EdgeInsets(top: 10, leading: 14, bottom: 12, trailing: 14))
+        .background(Tint.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 14))
     }
 }
 

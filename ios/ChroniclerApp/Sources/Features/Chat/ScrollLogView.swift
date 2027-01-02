@@ -1,4 +1,6 @@
+import Combine
 import SwiftUI
+import UIKit
 
 /// Everything said, top to bottom, with the speaker above it.
 struct ScrollLogView: View {
@@ -13,6 +15,10 @@ struct ScrollLogView: View {
     /// Stay at the newest line, unless the player scrolled up to read.
     @State private var follows = true
     @State private var isAtEnd = true
+    /// The keyboard is up, so the stage makes room for what was said.
+    @State private var isTight = false
+    /// The player is writing the next line, not changing an old one.
+    @State private var isWriting = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,9 +37,22 @@ struct ScrollLogView: View {
                     .onChange(of: chat.isThinking) { _, _ in keepUp(reader) }
                     .onChange(of: chat.ideas) { _, _ in keepUp(reader) }
                     .onChange(of: chat.found) { _, _ in start(reader) }
+                    // The keyboard, a longer draft or a picture took room away.
+                    .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, _ in
+                        // An old line that is being changed has to stay in sight.
+                        guard isWriting || !isTight else { return }
+                        withAnimation(.easeOut(duration: 0.25)) { keepUp(reader) }
+                    }
             }
             foot
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in tighten(true) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in tighten(false) }
+    }
+
+    private func tighten(_ now: Bool) {
+        guard isTight != now else { return }
+        withAnimation(.easeOut(duration: 0.25)) { isTight = now }
     }
 
     // MARK: - Following along
@@ -83,15 +102,19 @@ struct ScrollLogView: View {
 
     private var stage: some View {
         ZStack(alignment: .top) {
-            StageView(card: talker, mood: mood, cast: chat.cast, height: 1.35, top: 0.16, center: 0.72, poster: 0.62)
-                .clipShape(Foot(drop: 20))
+            // They stand between the buttons, so that none covers the face.
+            StageView(card: talker, mood: mood, cast: chat.cast, height: 1.35, top: 0.16, center: 0.31, poster: 0.62, isEmpty: isTight)
+                .clipShape(Foot(drop: isTight ? 8 : 20))
                 .ignoresSafeArea(edges: .top)
             HStack(spacing: 6) {
                 HudButton(icon: "chevron.left", label: "返回角色") { router.back() }
+                if isTight, let talker { nameplate(talker) }
                 Spacer(minLength: 0)
-                HudButton(icon: "rectangle.portrait.on.rectangle.portrait", label: "一句一句") {
-                    drawer = nil
-                    prefs.scroll = false
+                if !isTight {
+                    HudButton(icon: "rectangle.portrait.on.rectangle.portrait", label: "一句一句") {
+                        drawer = nil
+                        prefs.scroll = false
+                    }
                 }
                 HudButton(icon: "brain", label: "记忆", on: drawer == .memory) { drawer = drawer == .memory ? nil : .memory }
                 HudButton(icon: "mappin.and.ellipse", label: "场景", on: drawer == .scene) { drawer = drawer == .scene ? nil : .scene }
@@ -100,7 +123,23 @@ struct ScrollLogView: View {
             .padding(.horizontal, 10)
             .padding(.top, 6)
         }
-        .frame(height: 170)
+        .frame(height: isTight ? 60 : 150)
+    }
+
+    /// Who the player is talking to, while there is no room for all of them.
+    private func nameplate(_ card: Card) -> some View {
+        HStack(spacing: 8) {
+            FaceTile(card: card, size: 32)
+            Text(card.name)
+                .font(.text(15, .bold))
+                .lineLimit(1)
+                .foregroundStyle(.white)
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 12)
+        .frame(height: 44)
+        .background(Tint.night, in: RoundedRectangle(cornerRadius: 10))
+        .transition(.opacity)
     }
 
     /// The reply being rewritten is shown in its old place.
@@ -154,15 +193,15 @@ struct ScrollLogView: View {
     }
 
     private var foot: some View {
-        VStack(spacing: 10) {
-            if chat.cast.count > 1 { turns }
-            Picks(lines: offered) { chat.say($0) }
-            ComposerView(chat: chat, choosesNext: false)
-                .padding(EdgeInsets(top: 12, leading: 14, bottom: 10, trailing: 14))
-                .background(Tint.box, in: RoundedRectangle(cornerRadius: 18))
+        VStack(spacing: 0) {
+            if chat.cast.count > 1 { turns.padding(EdgeInsets(top: 6, leading: 12, bottom: 8, trailing: 12)) }
+            if !offered.isEmpty {
+                Picks(lines: offered) { chat.say($0) }.padding(EdgeInsets(top: 6, leading: 12, bottom: 10, trailing: 12))
+            }
+            ComposerView(chat: chat, choosesNext: false, onWriting: { isWriting = $0 })
+                .padding(EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 12))
+                .background(Tint.box.ignoresSafeArea(edges: .bottom))
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
     }
 
     /// Who speaks next, within reach.

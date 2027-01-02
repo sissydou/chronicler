@@ -2,7 +2,8 @@
 
 > 状态：需求与设计定稿（待实施）
 > 目标平台：iOS 27.0+ 原生 SwiftUI（`ios/ChroniclerApp/`）+ Chronicler 自托管 Docker 后端（`server/mobile/`）
-> 参考样本：`smu-v08.pu.pu`（UTF-8 JSON，13 MB，含 171 张内嵌封面图）
+> 兼容范围：**通用 Project University `.pu` 标准地图引擎**（不绑定单一地图，支持任意中/英文及第三方社区 `.pu` 地图导入与多图切换）
+> 验证样本：`tests/fixtures/smu-v08.pu`（UTF-8 JSON，13 MB，含 171 张内嵌封面图）+ 合成跨地图边界测试集
 
 ---
 
@@ -16,8 +17,8 @@ Project University 社区地图（`.pu` 文件）是一种自包含的校园/任
 - 无法与 Chronicler 的角色扮演与长期记忆联动。
 
 ### 1.2 核心目标
-1. **100% 脱离原网站运行**：在 Chronicler 原生 iOS App 中直接解析、渲染并运行任意符合 `.pu` 规范的地图文件，不依赖任何第三方网页或脚本。
-2. **后端托管 + 本地缓存（方案 1A）**：地图与游玩进度持久化存储在用户的 Chronicler Docker 后端（复用现有 `server/storage.mjs` 原子 KV 与内容寻址附件存储），iOS 端缓存地图数据与图片，支持离线浏览与跨设备同步。
+1. **通用 `.pu` 协议兼容（不写死任何单一地图）**：在 Chronicler 原生 iOS App 中完整解析、渲染并运行**任意符合 `.pu` 格式的社区地图**（含中/英文地图、不同作者版本、精简地图或完整地图），彻底脱离原网站与第三方脚本。
+2. **后端托管 + 本地缓存（方案 1A）**：地图与游玩进度按 `mapId` 隔离存储在用户的 Chronicler Docker 后端（复用现有 `server/storage.mjs` 原子 KV 与内容寻址附件存储），支持多地图并存、同地图升级保留进度、iOS 本地缓存与跨设备同步。
 3. **底部独立「学院」Tab（方案 2A）**：在现有 4 格底部导航（`角色 / 世界 / 存档 / 设置`）基础上扩展为 5 格，新增独立 **`学院`** 入口，延续 Chronicler 现有的 Card/海报视觉风格（`Theme.swift` / `Screen.swift`）。
 4. **原生移动端体验升级**：提供系统级倒计时（后台保活 + 本地通知/触觉反馈）、一键计数器、平滑动画轮盘与图片按需缓存。
 5. **预留 Chronicler AI 联动（二期）**：支持将当前课程、任务打卡或轮盘结果一键发送到 Chronicler 角色对话，由 AI 角色担任导师/助教并写入 YantrikDB 长期记忆。
@@ -92,12 +93,26 @@ Project University 社区地图（`.pu` 文件）是一种自包含的校园/任
   "job": "社团/导师布置的职责或任务描述",
   "perk": "加成效果的文字说明",
   "tags": ["课程"],           // 匹配的任务标签；空数组表示全局/手动生效
-  "modType": "text",          // "text" | "difficulty"
+  "modType": "text",          // "text" | "difficulty"（未知类型降级为文本展示）
   "modVal": "...",            // modType=="difficulty" 时为数字（如 25 表示 +25% 难度）；"text" 时为附加条件文本
-  "perkType": "difficulty",   // "difficulty" | "attendance" | "text"
+  "perkType": "difficulty",   // "difficulty" | "attendance" | "text"（未知类型降级为文本展示）
   "perkVal": -15              // difficulty: 难度百分比增减(如 -15)；attendance: 额外学分(+1)；text: 文本奖励说明
 }
 ```
+
+### 2.4 跨地图通用兼容规范（Universal Compatibility Contract）
+为确保任意 `.pu` 地图（不仅限于 `smu-v08.pu`）均能正常导入与稳定运行，后端规范化层与 iOS 引擎必须严格遵守以下兼容约束：
+
+| 维度 | 通用兼容规则 |
+|---|---|
+| **顶级字段缺失 / 为空** | 仅 `general` 或 `classes` 存在即可合法导入；若 `mapId` 缺失则基于内容 SHA-256 生成稳定 UUID；`majors`、`clubs`、`partners`、`punishments`、`rouletteOptions` 任一缺失或为空对象/空数组时，自动视为空集合并隐藏对应 UI 分区，绝不报错。 |
+| **集合形态兼容** | 实体集合（`classes` / `majors` / `clubs` / `partners` / `punishments` / `rouletteOptions` / `tasks` / `parameters` / `perks` / `help`）既兼容 **字典（`{ "<id>": {...} }`）** 也兼容 **数组（`[{ id, ... }]`）**，后端导入时统一规范为确定性结构。 |
+| **宽松值类型解码** | `id`、`prerequisites[]`、`tier` 统一兼容 `Int` / `String`；`value`、`probability`、`perkVal`、`modVal`、`punishTimeMinutes` 统一兼容 `Int` / `Double` / `String`（数字字符串自动尝试转换，无法转换时按文本展示）；布尔字段兼容 `true`/`false`/`0`/`1`。 |
+| **多语言单位自适应** | 不硬编码中文单位：时间类单位统一识别中英文别名（`seconds`/`second`/`sec`/`s`/`秒`、`minutes`/`minute`/`min`/`m`/`分钟`/`分`、`hours`/`hour`/`hr`/`h`/`小时`/`时`、`days`/`day`/`天`）并驱动原生倒计时器；处分类单位识别 `punishments`/`punishment`/`处分`/`惩罚`；其余任意自定义单位（如 `reps`、`pages`、`次`、`毫升`）原样渲染。 |
+| **全量编辑器属性支持** | 覆盖样本未启用但编辑器存在的字段：<br>· `punishTime` + `punishTimeMinutes`：任务计时超时/失败时自动弹出惩罚计时器或追加惩罚时长；<br>· `punTier`：完整支持 `light` / `hard` / `hardcore` 及任意自定义 tier 名；<br>· `taskListSize`：支持任意正整数 $N$（按出勤轮转或抽取 $N$ 条任务，而非写死 `1`）；<br>· `partners.tier` / `clubs.tier` / `classes.tier`：已知档位映射标准配色，未知档位自动分配默认分组与徽章，不丢数据；<br>· 未知 `modType` / `perkType`：保留原始字段并自动降级为卡片文字提示。 |
+| **图片多源兼容** | 同时支持：① `data:image/*;base64,...`（拆离存入附件库）；② `http://` / `https://` 外链图片（按需加载缓存）；③ 空值或本地相对路径（如 `img/unknown.jpg`，降级为内置风格化占位图）。 |
+| **安全富文本渲染** | 任务正文、课程说明、学生手册统一经过安全轻量 HTML 解析器：支持 `<br>`、`<p>`、`<b>`/`<strong>`、`<i>`/`<em>`、`<ul>`/`<ol>`/`<li>`、`<a href="https://...">`（可安全外跳浏览器），自动剥离 `<script>` / `<iframe>` / 内联事件等不安全标签。 |
+| **多地图隔离与同图升级** | · 不同 `mapId` 的地图完全隔离，支持多图并存与一键切换；<br>· 导入**相同 `mapId`** 的新版本地图（如 `v0.8` → `v0.9`）时，更新地图定义但**完整保留 `PuSaveState` 已有学分、考试通过状态与打卡历史**（对已删除的旧课程 ID 温和忽略）。 |
 
 ---
 
@@ -285,16 +300,18 @@ Sources/Features/Academy/
 ## 7. 分阶段实施计划与验收标准
 
 ### Phase 1：后端 `.pu` 托管与图片拆离（`server/mobile/pu.ts`）
-- [ ] 实现 `.pu` JSON 校验与规范化解析器，支持最大 64 MB 上传
-- [ ] 自动拆离所有 Base64 图片至 `storage.putAttachment()` 并替换为 `/api/v1/attachments/<hash>`
+- [ ] 实现通用 `.pu` JSON 规范化与宽松解析器（支持字典/数组集合兼容、缺省字段兜底、最大 64 MB 上传、同 `mapId` 升级保留进度）
+- [ ] 自动拆离所有 Base64 图片至 `storage.putAttachment()` 并替换为 `/api/v1/attachments/<hash>`（保留 `https://` 外链，相对路径降级占位）
 - [ ] 实现 `/api/v1/pu/maps*` 与 `/api/v1/pu/maps/:mapId/state*` 全部接口
-- [ ] 编写单元测试（用真实 `smu-v08.pu.pu` 验证导入、图片拆离、状态读写与重置）
+- [ ] 编写单元测试：
+  - 真实样本回归：使用 `tests/fixtures/smu-v08.pu` 验证导入、171 张图片拆离去重、状态读写与重置
+  - 通用边界测试集：构造英文地图、缺省 `clubs`/`partners`/`rouletteOptions` 的极简地图、含 `punishTime: true` / `hours` 单位 / `hardcore` 处分 / `taskListSize: 3` / 未知 `perkType` / 外链图片 / 同 `mapId` 升级的合成用例，全部通过
 - [ ] 验证 `npm run build` 与 Docker 镜像更新
 
 ### Phase 2：iOS 核心引擎与数据层（`Academy/Models` + `Store`）
-- [ ] 完成 `PuMap` / `PuState` 解码模型（实测兼容 `smu-v08.pu.pu` 全部 97 课 / 10 专业 / 20 社团 / 11 伙伴 / 33 处分 / 6 轮盘）
-- [ ] 实现 `PuEngine`（`$param<id>` 解析、倍率计算、前置解锁、Tag 匹配、轮盘权重抽取）
-- [ ] 实现 `AcademyStore`（后端同步 + 本地离线缓存）与 `TaskTimerManager`（绝对时间倒计时 + 本地通知）
+- [ ] 完成通用容错 `PuMap` / `PuState` 解码模型（兼容 `Int`/`String` 混合 ID、宽松数值、缺省字段，实测通过 `smu-v08.pu` 与合成英文/极简地图）
+- [ ] 实现 `PuEngine`（`$param<id>` 多语言单位解析、倍率公式、前置解锁、Tag 匹配、`taskListSize` 抽取、`punishTime` 逻辑、轮盘权重归一化抽取、安全 HTML 渲染）
+- [ ] 实现 `AcademyStore`（后端同步 + 本地离线缓存 + 多地图切换）与 `TaskTimerManager`（绝对时间倒计时 + 本地通知）
 
 ### Phase 3：iOS SwiftUI 全套界面与底部 5 Tab 集成
 - [ ] 扩展 `Router.swift` 与 `Screen.swift` 底部栏新增「学院」Tab

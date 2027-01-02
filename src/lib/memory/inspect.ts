@@ -18,6 +18,14 @@ export interface InspectorMemory {
   why_retrieved?: string[];
 }
 
+/** Where a memory comes from, in the words the pages have for it. */
+export function memoryOrigin(m: Pick<InspectorMemory, "canonical_status" | "namespace" | "source" | "tier">): "past" | "lore" | "card" | "scene" | "sure" | "guess" {
+  if (m.canonical_status && m.canonical_status !== "canon") return "past";
+  if (m.namespace?.startsWith("lorebook:")) return "lore";
+  if (/card|import/i.test(m.source)) return "card";
+  return m.tier === "reflex" ? "scene" : m.tier === "canon" ? "sure" : "guess";
+}
+
 /** Something the memory service thinks the character should bring up. */
 export interface ThinkTrigger {
   id: string;

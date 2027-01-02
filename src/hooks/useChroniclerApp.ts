@@ -21,6 +21,7 @@ import { createCharacter, updateCharacter, type ParsedCard } from "../lib/cards/
 import { fillNames } from "../lib/cards/names";
 import { loadLore, saveLore } from "../lib/cards/lore";
 import { parseSuggestions } from "../lib/art/suggestions";
+import { suggestPrompt } from "../lib/chat/suggest";
 import { shrinkPicture } from "../lib/art/image";
 import { removeArt, worldKey } from "../lib/art/store";
 import { YantrikClient, type YantrikDBTransport } from "../lib/yantrikdb/client";
@@ -1677,23 +1678,11 @@ export function useChroniclerApp() {
       setErrorMsg(tr("notice.noModel"));
       return [];
     }
-    const me = currentPersona();
-    const nameOf = (t: ChatTurn) => (t.role === "user" ? me.name : characters.find((c) => c.id === t.speaker)?.name ?? "Narrator");
-    const history = turnsRef.current
-      .slice(-8)
-      .map((t) => `${nameOf(t)}: ${t.content}`)
-      .join("\n\n");
     try {
       const reply = await providerRef.current.chat({
         model: modelRef.current,
-        system:
-          `You suggest what the USER, playing "${me.name}", could say next in a roleplay scene with ${characters.map((c) => `"${c.name}"`).join(", ")}. ` +
-          (me.description ? `About ${me.name}: ${me.description}. ` : "") +
-          "Give exactly three options, numbered 1 to 3, one per line, each at most one short sentence. Make them lead to different places: one warm, one that pushes the story, one unexpected. " +
-          (draft ? `The user has started typing "${draft}". Every option must finish that line. ` : "") +
-          "Write only what the user says or does, in the language of the scene. No explanations.",
+        ...suggestPrompt({ me: currentPersona(), cast: characters, turns: turnsRef.current, draft }),
         session_id: sessionId ?? undefined,
-        messages: [{ role: "user", content: `SCENE SO FAR:\n\n${history || "(the scene has not begun yet)"}` }],
         max_tokens: limit("reply.impersonate_tokens"),
         sampling: samplingRef.current,
       });

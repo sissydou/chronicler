@@ -6,10 +6,12 @@ import type { Character, ChatTurn } from "../../src/lib/orchestrator/types";
 import type { SessionMeta } from "../../src/lib/session/store";
 import type { SceneState } from "../../src/lib/scene/state";
 import type { Chronicle } from "../../src/lib/story/chronicle";
+import type { World } from "../../src/lib/worlds/store";
 import type { StorageLike } from "./types";
 
 export const K_SESSIONS = "chronicler.sessions.v1";
 export const K_CHARACTERS = "chronicler.characters.v1";
+export const K_WORLDS = "chronicler.worlds.v1";
 export const K_TURNS = (sessionId: string) => `chronicler.session.${sessionId}.turns`;
 export const K_SCENE = (sessionId: string) => `chronicler.scene.v1.${sessionId}`;
 export const K_CHRONICLE = (sessionId: string) => `chronicler.chronicle.v1.${sessionId}`;
@@ -59,7 +61,8 @@ export class MobileKvStore {
 
   async listCharacters(): Promise<Character[]> {
     const { data } = await this.readJson<Character[]>(K_CHARACTERS, []);
-    return Array.isArray(data) ? data : [];
+    // Characters saved long ago name one world instead of a list.
+    return Array.isArray(data) ? data.map((c) => (!c.world_ids?.length && c.world_id ? { ...c, world_ids: [c.world_id] } : c)) : [];
   }
 
   async getCharacter(id: string): Promise<Character | null> {
@@ -143,6 +146,15 @@ export class MobileKvStore {
   async loadScene(sessionId: string): Promise<SceneState | null> {
     const { data } = await this.readJson<SceneState | null>(K_SCENE(sessionId), null);
     return data;
+  }
+
+  async saveScene(sessionId: string, scene: SceneState): Promise<void> {
+    await this.updateJson<SceneState | null>(K_SCENE(sessionId), null, () => scene);
+  }
+
+  async listWorlds(): Promise<World[]> {
+    const { data } = await this.readJson<World[]>(K_WORLDS, []);
+    return Array.isArray(data) ? data : [];
   }
 
   async loadChronicle(sessionId: string): Promise<Chronicle | null> {

@@ -7,9 +7,12 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   activePersona,
   activeProvider,
+  providerForRole,
   type ChroniclerConfig,
 } from "../../src/lib/config";
-import { createCharacter, promptOf } from "../../src/lib/cards/character";
+import { createCharacter, promptOf, rememberEdits } from "../../src/lib/cards/character";
+import { characterIdFor } from "../../src/lib/cards/decompose";
+import { demoCard, type DemoKey } from "../../src/lib/cards/demos";
 import { fillNames } from "../../src/lib/cards/names";
 import { parseCard } from "../../src/lib/cards/parser";
 import {
@@ -18,6 +21,7 @@ import {
   type IntensityId,
 } from "../../src/lib/intensity/registry";
 import { Orchestrator } from "../../src/lib/orchestrator";
+import type { RetrievalResult } from "../../src/lib/orchestrator/pipeline";
 import { groupScene, soloScene, type Scene } from "../../src/lib/orchestrator/scene";
 import {
   defaultTokenBudget,
@@ -27,6 +31,7 @@ import {
 } from "../../src/lib/orchestrator/types";
 import { setDirectProxyFetch } from "../../src/lib/providers";
 import {
+  buildProvider,
   createRuntimeServices,
   type RuntimeServices,
 } from "../../src/lib/runtime/factory";
@@ -35,8 +40,15 @@ import {
   resolvePreset,
   type PresetId,
 } from "../../src/lib/sampling/presets";
-import { renderSceneStatus } from "../../src/lib/scene/state";
-import { metaFromScene, type SessionMeta } from "../../src/lib/session/store";
+import { parseSuggestions } from "../../src/lib/art/suggestions";
+import { suggestPrompt } from "../../src/lib/chat/suggest";
+import { limit } from "../../src/lib/limits";
+import { memoryOrigin } from "../../src/lib/memory/inspect";
+import { advancePacing } from "../../src/lib/scene/pacing";
+import { emptySceneState, renderSceneStatus } from "../../src/lib/scene/state";
+import { metaFromScene, withWorlds, type SessionMeta } from "../../src/lib/session/store";
+import { VisionDescriber, type DescribeResult } from "../../src/lib/vision/describe";
+import { buildStoryCharacter, isStoryCharacter } from "../../src/lib/story/factory";
 import {
   WINDOW,
   historyStart,
@@ -51,12 +63,24 @@ import type { SseStream } from "./sse";
 import type { StorageLike } from "./types";
 
 export interface SendMessageInput {
-  mode?: "send" | "regenerate" | "continue";
+  /** `speak` lets a character go on without the player saying anything new: it
+   *  answers a last line that never got an answer, or takes the floor. */
+  mode?: "send" | "regenerate" | "continue" | "speak";
   content?: string;
   attachment_ids?: string[];
+  /** Pictures with what was seen in them, as the player left it. */
+  attachments?: { id: string; description?: string }[];
   target_turn_id?: string | null;
   speaker_id?: string | null;
   ooc?: boolean;
+}
+
+/** A free story: no character, a narrator made for it. */
+export interface StoryInput {
+  title?: string;
+  scenario?: string;
+  greeting?: string;
+  description?: string;
 }
 
 interface ActiveGeneration {
@@ -168,8 +192,56 @@ export class MobileChatRunner {
     return this.kv.upsertCharacter(character);
   }
 
+  /** A built-in character, added to the library the first time. */
+  async addBuiltin(key: DemoKey, locale: string): Promise<Character> {
+    const card = demoCard(key, locale);
+    const raw_json = JSON.stringify(card);
+    const here = await this.kv.getCharacter(characterIdFor(card.data.name, raw_json));
+    if (here) return here;
+    const { runtime } = await this.getRuntime();
+    return this.kv.upsertCharacter(await createCharacter(runtime.client, { card, raw_json }));
+  }
+
+  /** Saves edits, and tells the memory what is different now. */
+  async editCharacter(cur: Character, edits: Partial<Character>): Promise<Character> {
+    const next: Character = { ...cur, ...edits };
+    if (!isStoryCharacter(cur)) next.system_prompt = promptOf(next);
+    await this.kv.upsertCharacter(next);
+    const { runtime } = await this.getRuntime();
+    await rememberEdits(runtime.client, cur, next).catch((err: unknown) => console.error("[mobile] remembering an edit failed:", err));
+    return next;
+  }
+
+  /** Three things the player could say next. */
+  async suggestLines(meta: SessionMeta, draft: string): Promise<string[]> {
+    const { cfg, runtime } = await this.getRuntime(meta.persona_id);
+    const all = await this.kv.listCharacters();
+    const reply = await runtime.provider.chat({
+      model: runtime.model,
+      ...suggestPrompt({
+        me: cfg.user_personas?.find((p) => p.id === meta.persona_id) ?? activePersona(cfg),
+        cast: all.filter((c) => meta.character_ids.includes(c.id)),
+        turns: await this.kv.loadTurns(meta.id),
+        draft,
+      }),
+      max_tokens: limit("reply.impersonate_tokens"),
+      sampling: runtime.sampling,
+    });
+    return parseSuggestions(reply.content);
+  }
+
+  /** Brings the scene board up to date in the background, like the web does. */
+  private async trackScene(sessionId: string, runtime: RuntimeServices, who: Character, me: string, said: string | undefined, reply: string): Promise<void> {
+    const base = (await this.kv.loadScene(sessionId)) ?? emptySceneState();
+    const next = await runtime.sceneTracker!.update({ state: base, userName: me, characterName: who.name, userText: said, replyText: reply });
+    const moved = advancePacing(next, next !== base);
+    if (moved !== base && (await this.kv.getSession(sessionId))) await this.kv.saveScene(sessionId, moved);
+  }
+
   async createSession(opts: {
     character_ids: string[];
+    story?: StoryInput;
+    world_ids?: string[];
     greeting_index?: number;
     persona_id?: string;
     title?: string;
@@ -178,6 +250,12 @@ export class MobileChatRunner {
     preset_id?: string;
     intensity_id?: string;
   }): Promise<{ session: SessionMeta; turns: ChatTurn[] }> {
+    if (opts.story) {
+      const { title, scenario, greeting, description } = opts.story;
+      const built = buildStoryCharacter({ title: title?.trim() || undefined, scenario: scenario?.trim() || undefined, world_ids: opts.world_ids });
+      const narrator = await this.kv.upsertCharacter({ ...built, ...(description?.trim() ? { description } : {}), ...(greeting?.trim() ? { greetings: [greeting] } : {}) });
+      opts = { ...opts, character_ids: [narrator.id], greeting_index: 0 };
+    }
     const allChars = await this.kv.listCharacters();
     const chars = opts.character_ids
       .map((id) => allChars.find((c) => c.id === id))
@@ -227,6 +305,7 @@ export class MobileChatRunner {
       author_note: opts.author_note,
       author_note_depth: opts.author_note_depth,
       title: opts.title,
+      world_ids: opts.world_ids,
     });
 
     await this.kv.saveTurns(sessionId, turns);
@@ -246,10 +325,23 @@ export class MobileChatRunner {
     };
   }
 
-  private async resolveAttachments(ids: string[] | undefined): Promise<TurnAttachment[] | undefined> {
-    if (!ids || ids.length === 0) return undefined;
+  /** Puts a picture into words. Only the words enter the story. Null when no
+   *  model is set up to look at pictures. */
+  async describePicture(sessionId: string, buf: Buffer): Promise<DescribeResult | null> {
+    const { cfg } = await this.getRuntime();
+    const eyes = providerForRole(cfg, "vision");
+    if (!eyes || eyes.kind === "mock") return null;
+    const scene = await this.kv.loadScene(sessionId);
+    const around = scene ? renderSceneStatus(scene) : [];
+    const describer = new VisionDescriber(buildProvider({ ...eyes, disable_thinking: true }, () => null), eyes.model);
+    return describer.describe({ image: buf.toString("base64"), sceneContext: around.length ? around : undefined });
+  }
+
+  private async resolveAttachments(input: SendMessageInput): Promise<TurnAttachment[] | undefined> {
+    const wanted = input.attachments ?? input.attachment_ids?.map((id) => ({ id, description: undefined })) ?? [];
+    if (wanted.length === 0) return undefined;
     const out: TurnAttachment[] = [];
-    for (const id of ids) {
+    for (const { id, description } of wanted) {
       const att = await this.storage.getAttachment(id);
       if (!att) continue;
       out.push({
@@ -258,7 +350,7 @@ export class MobileChatRunner {
         mime: att.mime,
         width: 0,
         height: 0,
-        description: "[shared image]",
+        description: (typeof description === "string" && description.trim().slice(0, 4000)) || "[shared image]",
       });
     }
     return out.length > 0 ? out : undefined;
@@ -290,9 +382,12 @@ export class MobileChatRunner {
     }
 
     const allChars = await this.kv.listCharacters();
-    const sessionChars = meta.character_ids
-      .map((id) => allChars.find((c) => c.id === id))
-      .filter((c): c is Character => Boolean(c));
+    const sessionChars = withWorlds(
+      meta.character_ids
+        .map((id) => allChars.find((c) => c.id === id))
+        .filter((c): c is Character => Boolean(c)),
+      meta.world_ids
+    );
     if (sessionChars.length === 0) {
       sse.send("error", {
         code: "NOT_FOUND",
@@ -302,7 +397,7 @@ export class MobileChatRunner {
       return;
     }
 
-    const speakerChar =
+    let speakerChar =
       (input.speaker_id
         ? sessionChars.find((c) => c.id === input.speaker_id)
         : undefined) ?? sessionChars[0];
@@ -329,7 +424,7 @@ export class MobileChatRunner {
 
       if (mode === "send") {
         const rawText = (input.content ?? "").trim();
-        const attachments = await this.resolveAttachments(input.attachment_ids);
+        const attachments = await this.resolveAttachments(input);
         if (!rawText && (!attachments || attachments.length === 0)) {
           sse.send("error", {
             code: "BAD_REQUEST",
@@ -358,6 +453,7 @@ export class MobileChatRunner {
         sse.send("turn_created", {
           user_turn: userTurn,
           assistant_turn_id: assistantTurnId,
+          speaker: speakerChar.id,
         });
       } else if (mode === "regenerate") {
         regenerateTargetIdx = input.target_turn_id
@@ -371,6 +467,7 @@ export class MobileChatRunner {
           sse.end();
           return;
         }
+        speakerChar = sessionChars.find((c) => c.id === turns[regenerateTargetIdx].speaker) ?? speakerChar;
         const beforeTarget = turns.slice(0, regenerateTargetIdx);
         const maybeUser = beforeTarget[beforeTarget.length - 1];
         if (maybeUser?.role === "user") {
@@ -382,6 +479,7 @@ export class MobileChatRunner {
         sse.send("turn_created", {
           user_turn: userTurn ?? null,
           assistant_turn_id: turns[regenerateTargetIdx].id,
+          speaker: speakerChar.id,
         });
       } else if (mode === "continue") {
         continueTargetIdx = input.target_turn_id
@@ -395,11 +493,20 @@ export class MobileChatRunner {
           sse.end();
           return;
         }
+        speakerChar = sessionChars.find((c) => c.id === turns[continueTargetIdx].speaker) ?? speakerChar;
         historyForModel = turns.slice(0, continueTargetIdx + 1);
         sse.send("turn_created", {
           user_turn: null,
           assistant_turn_id: turns[continueTargetIdx].id,
+          speaker: speakerChar.id,
         });
+      } else {
+        const last = turns[turns.length - 1];
+        if (last?.role === "user") {
+          userTurn = last;
+          historyForModel = turns.slice(0, -1);
+        }
+        sse.send("turn_created", { user_turn: null, assistant_turn_id: assistantTurnId, speaker: speakerChar.id });
       }
 
       // Compute effective sampling from active provider + session preset
@@ -447,7 +554,7 @@ export class MobileChatRunner {
         systemPrompt,
         sceneObj,
         {
-          skipWrites: mode !== "send",
+          skipWrites: mode === "regenerate" || mode === "continue",
           authorNote: meta.author_note,
           authorNoteDepth: meta.author_note_depth,
           intensitySnippet: intensitySnippet || undefined,
@@ -536,8 +643,11 @@ export class MobileChatRunner {
       });
       await this.kv.saveSessionMeta(finalMeta);
 
-      if (mode === "send") {
+      if (mode === "send" || mode === "speak") {
         sse.send("status", { phase: "writing_memory" });
+        if (runtime.sceneTracker && cfg.scene_tracking !== false) {
+          void this.trackScene(sessionId, runtime, speakerChar, runtime.persona.name, userTurn?.content, finalTurn.content).catch((err: unknown) => console.error("[mobile] scene update failed:", err));
+        }
       }
       // Let background memory writes finish (non-fatal if they fail)
       await result.writes_promise.catch(() => undefined);
@@ -546,6 +656,7 @@ export class MobileChatRunner {
       sse.send("done", {
         assistant_turn: finalTurn,
         session: finalMeta,
+        recalled: recalledIn(result.retrieval),
         usage: {
           prompt_tokens: capture?.token_estimate.total ?? result.token_usage,
           completion_tokens: Math.ceil(finalTurn.content.length / 4),
@@ -566,6 +677,16 @@ export class MobileChatRunner {
       sse.end();
     }
   }
+}
+
+/** What came back to the character while answering, most telling first. */
+function recalledIn(r: RetrievalResult): { rid: string; text: string; from: string }[] {
+  const seen = new Map(
+    [...r.canon, ...r.scene, ...r.heuristic, ...r.graph]
+      .filter((m) => m.why_retrieved?.length)
+      .map((m) => [m.rid, { rid: m.rid, text: m.text, from: memoryOrigin({ canonical_status: m.metadata?.canonical_status, namespace: m.namespace, source: String(m.metadata?.source ?? ""), tier: m.metadata?.tier ?? "heuristic" }) }] as const)
+  );
+  return [...seen.values()].slice(0, 12);
 }
 
 function findLastIndex<T>(arr: T[], pred: (item: T) => boolean): number {

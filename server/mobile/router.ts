@@ -5,14 +5,13 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { activeProvider, withoutKeys, type ChroniclerConfig } from "../../src/lib/config";
 import { metaFromScene } from "../../src/lib/session/store";
-import { MobileChatRunner, type SendMessageInput } from "./chat-runner";
+import { MobileChatRunner, type SendMessageInput, type StoryInput } from "./chat-runner";
 import { redactConfig, ServerConfigStore } from "./config-store";
+import { MAX_UPLOAD_BYTES, readBuffer, readJsonBody, sendError, sendJson } from "./http";
 import { MobileKvStore } from "./kv-adapter";
+import { forPhone, handlePages } from "./pages";
 import { SseStream } from "./sse";
 import type { MobileApiOptions, MobileHandler } from "./types";
-
-const MAX_JSON_BYTES = 8 * 1024 * 1024;
-const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 function isLoopback(req: IncomingMessage): boolean {
   const addr = req.socket?.remoteAddress ?? "";
@@ -62,50 +61,6 @@ export function isAuthorizedMobileRequest(
   const supplied = extractBearer(req);
   if (!supplied) return false;
   return tokensEqual(supplied, token);
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "x-content-type-options": "nosniff",
-    "cache-control": "no-store",
-  });
-  res.end(JSON.stringify(body));
-}
-
-function sendError(res: ServerResponse, status: number, code: string, message: string): void {
-  sendJson(res, status, { error: { code, message } });
-}
-
-async function readBuffer(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let total = 0;
-    let tooBig = false;
-    req.on("data", (chunk: Buffer) => {
-      total += chunk.length;
-      if (total > maxBytes) tooBig = true;
-      else chunks.push(chunk);
-    });
-    req.on("end", () => {
-      if (tooBig) {
-        reject(Object.assign(new Error(`Payload exceeds ${maxBytes} bytes`), { status: 413, code: "PAYLOAD_TOO_LARGE" }));
-      } else {
-        resolve(Buffer.concat(chunks));
-      }
-    });
-    req.on("error", reject);
-  });
-}
-
-async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
-  const buf = await readBuffer(req, MAX_JSON_BYTES);
-  if (buf.length === 0) return {} as T;
-  try {
-    return JSON.parse(buf.toString("utf8")) as T;
-  } catch {
-    throw Object.assign(new Error("Invalid JSON request body"), { status: 400, code: "BAD_REQUEST" });
-  }
 }
 
 /** Minimal multipart/form-data file extractor so character card uploads work
@@ -241,6 +196,8 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
     }
 
     try {
+      if (await handlePages(req, res, url, { kv, runner, storage: opts.storage })) return true;
+
       // ---- Health ----
       if (path === "/api/v1/health" && method === "GET") {
         const cfg = await configStore.load();
@@ -301,12 +258,6 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
       }
 
       // ---- Characters ----
-      if (path === "/api/v1/characters" && method === "GET") {
-        const characters = await kv.listCharacters();
-        sendJson(res, 200, { characters });
-        return true;
-      }
-
       if (path === "/api/v1/characters/import" && method === "POST") {
         const ct = String(req.headers["content-type"] ?? "");
         const buf = await readBuffer(req, MAX_UPLOAD_BYTES);
@@ -322,22 +273,13 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
           payload = buf.toString("utf8");
         }
         const character = await runner.importCharacterCard(payload);
-        sendJson(res, 201, { character });
+        sendJson(res, 201, { character: forPhone(character) });
         return true;
       }
 
       const charMatch = /^\/api\/v1\/characters\/([^/]+)$/.exec(path);
       if (charMatch) {
         const charId = decodeURIComponent(charMatch[1]);
-        if (method === "GET") {
-          const character = await kv.getCharacter(charId);
-          if (!character) {
-            sendError(res, 404, "NOT_FOUND", "Character not found.");
-            return true;
-          }
-          sendJson(res, 200, { character });
-          return true;
-        }
         if (method === "DELETE") {
           const deleted = await kv.deleteCharacter(charId);
           if (!deleted) {
@@ -366,13 +308,17 @@ export function createMobileApiHandler(opts: MobileApiOptions): {
             author_note_depth?: number;
             preset_id?: string;
             intensity_id?: string;
+            world_ids?: string[];
+            story?: StoryInput;
           }>(req);
-          if (!Array.isArray(body.character_ids) || body.character_ids.length === 0) {
+          if (!body.story && (!Array.isArray(body.character_ids) || body.character_ids.length === 0)) {
             sendError(res, 400, "BAD_REQUEST", "character_ids must be a non-empty array.");
             return true;
           }
           const created = await runner.createSession({
-            character_ids: body.character_ids,
+            character_ids: body.character_ids ?? [],
+            story: body.story,
+            world_ids: body.world_ids,
             greeting_index: body.greeting_index,
             persona_id: body.persona_id,
             title: body.title,

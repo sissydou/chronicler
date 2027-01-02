@@ -4,19 +4,11 @@
 
 import type { Character } from "../orchestrator/types";
 import { characterIdFor } from "../cards/decompose";
-import { DEMOS, demoCard, type DemoKey } from "../cards/demos";
+import { demoKeyOf } from "../cards/demo-ids";
+import { demoCard, type DemoKey } from "../cards/demos";
 import { MOODS, type Mood } from "./moods";
 import { colorFor, demoColor } from "./palette";
 import { spriteKey } from "./store";
-
-const DEMO_IDS: ReadonlyMap<string, DemoKey> = new Map(
-  (Object.keys(DEMOS) as DemoKey[]).flatMap((key) =>
-    ["en", "zh-CN"].map((locale) => {
-      const card = demoCard(key, locale);
-      return [characterIdFor(card.data.name, JSON.stringify(card)), key] as const;
-    })
-  )
-);
 
 /** A built-in character before the player has met them. */
 export function demoCast(key: DemoKey, locale: string): Cast {
@@ -24,8 +16,7 @@ export function demoCast(key: DemoKey, locale: string): Cast {
   return { id: characterIdFor(card.data.name, JSON.stringify(card)), name: card.data.name };
 }
 
-/** The built-in character behind this id, if it is one. */
-export const demoKeyOf = (characterId: string): DemoKey | undefined => DEMO_IDS.get(characterId);
+export { demoKeyOf };
 
 const DRAWN: Partial<Record<DemoKey, readonly Mood[]>> = { ren: MOODS, adira: ["calm"], vex: ["calm"], mei: ["calm"] };
 
